@@ -146,9 +146,26 @@ html.ios-standalone header { top: 0 !important; }
 .control.control-full:has(.slider-line) .slider-reading{position:absolute;top:5px;right:112px;font-size:11px;text-align:right;pointer-events:none}
 .control.control-full:has(.slider-line) .slider-line input[type=range]{width:100%!important;flex:1}
 @media(max-width:520px){.control.control-full:has(.slider-line){padding-right:108px}.control.control-full:has(.slider-line) .slider-line .stepper{right:6px}.control.control-full:has(.slider-line) .slider-line .stepper button{width:43px}.control.control-full:has(.slider-line) .slider-reading{right:108px}}
+
+/* iOS 27 PWA: prevent automatic top-edge blur */
+@media (display-mode: standalone) {
+  .ios-blur-fix {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 11px;
+    z-index: 2147483647;
+    pointer-events: none;
+    background-color: #090b10;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+}
 </style>
 </head>
 <body>
+<div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
   <div class="title"><h1>反射線ガイド</h1><span class="ver">v69 認識・操作UI改善</span></div>
