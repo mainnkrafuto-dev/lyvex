@@ -167,14 +167,24 @@ html.ios-standalone header { top: 0 !important; }
 #blockPanel .block-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 #blockPanel button{min-height:32px}
 #blockInfo{font-size:10px;line-height:1.5;overflow-wrap:anywhere;color:#b8c8d8}
-#blockEdit.primary,#blockEnable.primary{background:#155f98;border-color:#3aa8ef}
+#blockEdit.primary,#blockEnable.primary,#blockDone.primary{background:#155f98;border-color:#3aa8ef}
+#blockPanel .block-head{grid-template-columns:2fr 1fr}
+#blockPanel .block-add-row{grid-template-columns:1.35fr 1.25fr .9fr}
+#blockPanel .block-selection-row{grid-template-columns:1.1fr 1fr 1fr .8fr;align-items:center}
+#blockSelection[hidden]{display:none!important}
+#blockSelection{display:grid;gap:5px;border-top:1px solid #344154;padding-top:6px}
+#blockSelectionLabel{color:#ffcf79;font-weight:700;font-size:10px;line-height:1.4;text-align:center}
+#blockPanel .block-nudge button{font-size:19px;min-height:35px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#blockDelete{color:#ffc0ba;border-color:#6b4145}
+#blockHelp{font-size:10px;line-height:1.5;color:#9ca9ba}
+#blockPanel button:disabled{opacity:.42;cursor:default}
 </style>
 </head>
 <body>
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 ブロック認識 r3</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 手動補正 r4</span></div>
 </header>
 
 <div id="wrap">
@@ -191,7 +201,16 @@ html.ios-standalone header { top: 0 !important; }
       <button id="autoMarkerSelect">キャラを選択</button>
       <button id="blockEdit">ブロック</button>
     </div>
-    <div id="blockPanel" hidden><div class="block-row"><button id="blockAdd">追加</button><button id="blockDelete">削除</button><button id="blockEnable">判定 ON</button><button id="blockDone">完了</button></div><div class="block-row" style="grid-template-columns:2fr 1fr 1fr"><button id="blockRead">ブロック読み込み</button><button id="blockType">通常</button><button id="blockIndividual">個別 ON</button></div><div id="blockInfo"></div><div class="block-row"><button id="blockLeft">←</button><button id="blockUp">↑</button><button id="blockDown">↓</button><button id="blockRight">→</button></div></div>
+    <div id="blockPanel" hidden>
+      <div class="block-row block-head"><button id="blockRead">ブロック読み込み</button><button id="blockDone" class="primary">完了</button></div>
+      <div class="block-row block-add-row"><button id="blockAdd">＋ 通常ブロック</button><button id="blockAddK">＋ からくり</button><button id="blockEnable">判定 ON</button></div>
+      <div id="blockInfo" role="status"></div>
+      <div id="blockSelection" hidden>
+        <div class="block-row block-selection-row"><span id="blockSelectionLabel"></span><button id="blockType">通常</button><button id="blockIndividual">個別 ON</button><button id="blockDelete">削除</button></div>
+        <div class="block-row block-nudge"><button id="blockLeft" aria-label="左へ1px">←</button><button id="blockUp" aria-label="上へ1px">↑</button><button id="blockDown" aria-label="下へ1px">↓</button><button id="blockRight" aria-label="右へ1px">→</button></div>
+      </div>
+      <div id="blockHelp">ブロックをタップで選択。選択中は指をどこに置いてもドラッグで微調整。</div>
+    </div>
     <div class="controls">
       <div class="control control-full">
         <div class="top"><span>角度調整</span></div>
@@ -264,49 +283,95 @@ function syncBlocks(){
  blockEdit.textContent=blockItems.length?'ブロック '+blockItems.length+(blockEnabled?'':' OFF'):'ブロック';
  blockEnable.textContent='判定 '+(blockEnabled?'ON':'OFF');
  blockEnable.classList.toggle('primary',blockEnabled);
- document.getElementById('blockInfo').textContent=blockItems.length+'個｜確認候補 '+blockItems.filter(b=>b.candidate).length+'個（選択して個別ON）｜矢印で1px補正';
- document.getElementById('blockDelete').disabled=blockSelected<0;
- const sel=blockItems[blockSelected];document.getElementById('blockType').textContent=(sel?.type||blockNextType)==='karakuri'?'からくり':'通常';document.getElementById('blockIndividual').textContent='個別 '+(sel?.active===false?'OFF':'ON');document.getElementById('blockIndividual').disabled=!sel;
+ const sel=blockItems[blockSelected];
+ document.getElementById('blockInfo').textContent='通常 '+blockItems.filter(b=>b.type!=='karakuri'&&!b.candidate).length+'個・からくり '+blockItems.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個'+(blockItems.some(b=>b.candidate)?'・確認候補 '+blockItems.filter(b=>b.candidate).length+'個':'');
+ document.getElementById('blockSelection').hidden=!sel;
+ document.getElementById('blockSelectionLabel').textContent=sel?'選択中 '+(blockSelected+1)+' / '+blockItems.length:'';
+ document.getElementById('blockDelete').disabled=!sel;
+ document.getElementById('blockType').textContent=sel?.type==='karakuri'?'からくり':'通常';
+ document.getElementById('blockIndividual').textContent=sel?.candidate?'確定する':'個別 '+(sel?.active===false?'OFF':'ON');
+ document.getElementById('blockIndividual').disabled=!sel;
+ document.getElementById('blockHelp').textContent=sel?'ドラッグで選択中のブロックを移動。別のブロックをタップで切替。矢印は1pxずつ。':'補正したいブロックをタップ。追加ボタンで半透過画像を配置。';
 }
 function drawBlocks(){
  if(!blockEditing)return;
  ctx.save();
- blockItems.forEach((b,i)=>{
-  const x=b.x-BLOCK_FACE/2,y=b.y-42;
-  ctx.globalAlpha=.55;
-  const sprite=b.type==='karakuri'?karakuriImage:blockImage;
-  if(sprite.complete&&sprite.naturalWidth)ctx.drawImage(sprite,x,y,BLOCK_FACE,84);
-  else{ctx.fillStyle='#657184';ctx.fillRect(x,y,BLOCK_FACE,84);ctx.strokeStyle='#d0d7e2';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+BLOCK_FACE,y+84);ctx.moveTo(x+BLOCK_FACE,y);ctx.lineTo(x,y+84);ctx.stroke();}
-  ctx.globalAlpha=1;ctx.lineWidth=2;ctx.strokeStyle=i===blockSelected||b.candidate?'#ffcf79':b.active===false?'#8b9099':b.type==='karakuri'?'#f2a18f':'#79d6ff';if(b.candidate)ctx.setLineDash([6,4]);ctx.strokeRect(x,y,BLOCK_FACE,84);ctx.setLineDash([]);if(b.candidate){ctx.font='bold 15px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText('確認候補',b.x,b.y+5);}
-  if(i===blockSelected){ctx.beginPath();ctx.moveTo(b.x-7,b.y);ctx.lineTo(b.x+7,b.y);ctx.moveTo(b.x,b.y-7);ctx.lineTo(b.x,b.y+7);ctx.stroke();}
- });ctx.restore();
+ const paint=(b,i)=>{
+  const selected=i===blockSelected,x=b.x-BLOCK_FACE/2,y=b.y-42;
+  // Unselected detections remain outlines; only the editable sprite is overlaid.
+  if(selected){
+   ctx.globalAlpha=.55;
+   const sprite=b.type==='karakuri'?karakuriImage:blockImage;
+   if(sprite.complete&&sprite.naturalWidth)ctx.drawImage(sprite,x,y,BLOCK_FACE,84);
+   else{ctx.fillStyle='#657184';ctx.fillRect(x,y,BLOCK_FACE,84);ctx.strokeStyle='#d0d7e2';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+BLOCK_FACE,y+84);ctx.moveTo(x+BLOCK_FACE,y);ctx.lineTo(x,y+84);ctx.stroke();}
+  }
+  ctx.globalAlpha=selected?1:.75;ctx.lineWidth=selected?3:2;
+  ctx.strokeStyle=selected||b.candidate?'#ffcf79':b.active===false?'#8b9099':b.type==='karakuri'?'#f2a18f':'#79d6ff';
+  if(b.candidate||b.active===false)ctx.setLineDash([6,4]);
+  ctx.strokeRect(x,y,BLOCK_FACE,84);ctx.setLineDash([]);
+  if(selected){
+   ctx.beginPath();ctx.moveTo(b.x-7,b.y);ctx.lineTo(b.x+7,b.y);ctx.moveTo(b.x,b.y-7);ctx.lineTo(b.x,b.y+7);ctx.stroke();
+  }
+  if(b.candidate){ctx.font='bold 15px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText('確認候補',b.x,b.y+5);}
+ };
+ blockItems.forEach((b,i)=>{if(i!==blockSelected)paint(b,i);});
+ if(blockItems[blockSelected])paint(blockItems[blockSelected],blockSelected);
+ ctx.restore();
 }
 function blockPlace(x,y){const b=blockItems[blockSelected];if(!b)return;b.x=Math.max(0,Math.min(BASE_W,x));b.y=Math.max(WALL.T-BLOCK_HALF_Y,Math.min(WALL.B+BLOCK_HALF_Y,y));}
-let blockAdding=false,blockDragOffset={x:0,y:0};
+let blockAdding=false,blockGesture=null;
+function blockHit(p){
+ let best=-1,dist=Infinity;
+ blockItems.forEach((b,i)=>{const dx=Math.abs(b.x-p.x),dy=Math.abs(b.y-p.y),d=Math.hypot(dx,dy);if(dx<=BLOCK_FACE/2+8&&dy<=50&&d<dist){best=i;dist=d;}});
+ return best;
+}
 function blockDown(e,p){
  if(!blockEditing)return false;
- if(blockPointer!==null)return true;
- if(blockAdding){
-  blockItems.push({x:p.x,y:p.y-getTouchOffsetY(),type:blockNextType,active:true});blockSelected=blockItems.length-1;blockAdding=false;
-  blockDragOffset={x:0,y:-getTouchOffsetY()};blockPlace(p.x+blockDragOffset.x,p.y+blockDragOffset.y);
- }else{
-  let best=-1,dist=Infinity;blockItems.forEach((b,i)=>{let d=Math.hypot(b.x-p.x,b.y-p.y);if(d<dist&&d<65){best=i;dist=d;}});
-  if(best>=0)blockSelected=best;
-  if(blockSelected<0)return true;
-  const selected=blockItems[blockSelected];
-  // Selecting a placed block must never move it. Drag from the image or anywhere below it.
-  blockDragOffset={x:selected.x-p.x,y:selected.y-p.y};
- }
- blockPointer=e.pointerId;cv.setPointerCapture?.(e.pointerId);syncBlocks();draw();return true;
+ if(blockPointer!==null||document.getElementById('blockRead').disabled)return true;
+ const hit=blockHit(p),selected=blockItems[blockSelected];
+ // A tap selects another block; a drag anywhere moves the already selected one.
+ // Never jump the sprite to the finger, including when dragging from below.
+ blockGesture={start:p,hit,index:blockSelected,x:selected?.x,y:selected?.y,moved:false};
+ blockPointer=e.pointerId;cv.setPointerCapture?.(e.pointerId);return true;
 }
-function blockMove(e,p){if(!blockEditing)return false;if(blockPointer===e.pointerId){blockPlace(p.x+blockDragOffset.x,p.y+blockDragOffset.y);draw();}return true;}
-function blockFinish(){blockScanToken++;const read=document.getElementById('blockRead');read.disabled=false;read.textContent='ブロック読み込み';blockEditing=false;blockAdding=false;blockPointer=null;syncBlocks();draw();}
-blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;syncBlocks();draw();};
-document.getElementById('blockAdd').onclick=()=>{blockAdding=true;blockSelected=-1;syncBlocks();document.getElementById('blockInfo').textContent='追加する位置の少し下をタップ・ドラッグ';};
-document.getElementById('blockDelete').onclick=()=>{if(blockSelected>=0)blockItems.splice(blockSelected,1);blockSelected=-1;syncBlocks();draw();};
+function blockMove(e,p){
+ if(!blockEditing)return false;
+ const g=blockGesture;if(blockPointer!==e.pointerId||!g)return true;
+ const dx=p.x-g.start.x,dy=p.y-g.start.y,threshold=4*BASE_W/Math.max(1,cv.getBoundingClientRect().width);
+ if(!g.moved&&Math.hypot(dx,dy)<threshold)return true;
+ if(!g.moved){
+  g.moved=true;
+  if(g.index<0&&g.hit>=0){blockSelected=g.hit;g.index=g.hit;g.x=blockItems[g.hit].x;g.y=blockItems[g.hit].y;syncBlocks();}
+ }
+ if(g.index>=0&&blockItems[g.index]){blockSelected=g.index;blockPlace(g.x+dx,g.y+dy);draw();}
+ return true;
+}
+function blockUp(e){
+ if(blockPointer!==e?.pointerId)return;
+ const g=blockGesture;
+ if(g&&!g.moved&&e.type==='pointerup'&&g.hit>=0){blockSelected=g.hit;syncBlocks();}
+ blockPointer=null;blockGesture=null;draw();
+}
+function cancelBlockGesture(){blockPointer=null;blockGesture=null;}
+function addManualBlock(type){
+ if(!blockEditing||document.getElementById('blockRead').disabled)return;
+ const cx=(WALL.L+WALL.R)/2,cy=(WALL.T+WALL.B)/2;
+ let best={x:cx,y:cy},dist=Infinity;
+ for(let y=WALL.T+45;y<=WALL.B-45;y+=42)for(let x=WALL.L+45;x<=WALL.R-45;x+=42){
+  const d=Math.hypot(x-cx,y-cy);
+  if(d<dist&&!blockItems.some(b=>Math.abs(b.x-x)<82&&Math.abs(b.y-y)<82)){best={x,y};dist=d;}
+ }
+ if(!blockItems.some(b=>Math.abs(b.x-cx)<82&&Math.abs(b.y-cy)<82))best={x:cx,y:cy};
+ blockItems.push({...best,type,active:true});blockSelected=blockItems.length-1;blockAdding=false;cancelBlockGesture();syncBlocks();draw();
+}
+function blockFinish(){blockScanToken++;const read=document.getElementById('blockRead');read.disabled=false;read.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockEditing=false;blockAdding=false;cancelBlockGesture();blockSelected=-1;syncBlocks();draw();}
+blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;blockSelected=-1;cancelBlockGesture();syncBlocks();draw();};
+document.getElementById('blockAdd').onclick=()=>addManualBlock('normal');
+document.getElementById('blockAddK').onclick=()=>addManualBlock('karakuri');
+document.getElementById('blockDelete').onclick=()=>{if(blockSelected>=0)blockItems.splice(blockSelected,1);blockSelected=-1;cancelBlockGesture();syncBlocks();draw();};
 blockEnable.onclick=()=>{blockEnabled=!blockEnabled;syncBlocks();draw();};
 document.getElementById('blockDone').onclick=blockFinish;
-document.getElementById('blockType').onclick=()=>{const b=blockItems[blockSelected];const t=(b?.type||blockNextType)==='karakuri'?'normal':'karakuri';blockNextType=t;if(b)b.type=t;syncBlocks();draw();};
+document.getElementById('blockType').onclick=()=>{const b=blockItems[blockSelected];if(b){b.type=b.type==='karakuri'?'normal':'karakuri';syncBlocks();draw();}};
 document.getElementById('blockIndividual').onclick=()=>{const b=blockItems[blockSelected];if(b){b.active=b.active===false;if(b.active)b.candidate=false;syncBlocks();draw();}};
 for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]])document.getElementById(id).onclick=()=>{const b=blockItems[blockSelected];if(b){blockPlace(b.x+dx,b.y+dy);draw();}};
 
@@ -449,7 +514,8 @@ async function detectPartialBlocks(source,alive=()=>true){
 async function recognizeBlocks(){
  if(!img||!blockEditing)return;
  const token=++blockScanToken,source=img,button=document.getElementById('blockRead');
- button.disabled=true;button.textContent='認識中…';
+ button.disabled=true;button.textContent='認識中…';cancelBlockGesture();
+ for(const id of ['blockAdd','blockAddK','blockDelete','blockType','blockIndividual','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=true;
  try{
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   const alive=()=>token===blockScanToken&&source===img&&blockEditing;
@@ -460,11 +526,11 @@ async function recognizeBlocks(){
   blockSelected=-1;blockAdding=false;syncBlocks();draw();
   document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+'｜部分照合 JS r3。黄色の候補は選択して個別ON。';
  }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='部分照合 JS r3 エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
- finally{if(token===blockScanToken){button.disabled=false;button.textContent='ブロック読み込み';}}
+ finally{if(token===blockScanToken){button.disabled=false;button.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;document.getElementById('blockDelete').disabled=blockSelected<0;document.getElementById('blockIndividual').disabled=blockSelected<0;}}
 }
 document.getElementById('blockRead').onclick=recognizeBlocks;
 
-function resetBlocks(){blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;blockPointer=null;blockEnabled=true;syncBlocks();}
+function resetBlocks(){for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
 
 function blockTrace(x,y,ax,ay,n,maxLen,wall,boxes){
  const eps=1e-7, tie=1e-6, points=[{x,y}]; let dx=ax-x,dy=ay-y,d=Math.hypot(dx,dy);
@@ -583,7 +649,7 @@ function draw(){
     ctx.restore();
   }
 
-  if(showAutoMarkers && characters.length){characters.forEach((c,i)=>{ctx.save();ctx.strokeStyle=i===selectedCharacter?'#fff36a':'#46dfff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.x,c.y,ball.r,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.fillText(c.label,c.x,c.y-ball.r-9);ctx.restore();});}
+  if(!blockEditing && showAutoMarkers && characters.length){characters.forEach((c,i)=>{ctx.save();ctx.strokeStyle=i===selectedCharacter?'#fff36a':'#46dfff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.x,c.y,ball.r,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.fillText(c.label,c.x,c.y-ball.r-9);ctx.restore();});}
   if(!blockEditing){if(locked) drawGuide();
   if(!locked && manualAdjustMode) drawPlacementUI();}else drawBlocks();
 }
@@ -890,12 +956,13 @@ function move(e){
   }
   draw();
 }
-function up(e){if(blockEditing){if(blockPointer===e?.pointerId)blockPointer=null;draw();return;}dragging=null;draw()}
+function up(e){if(blockEditing){blockUp(e);return;}dragging=null;draw()}
 
 cv.addEventListener('pointerdown',down);
 cv.addEventListener('pointermove',move);
 cv.addEventListener('pointerup',up);
 cv.addEventListener('pointercancel',up);
+cv.addEventListener('lostpointercapture',e=>{if(blockEditing)blockUp(e);});
 
 file.addEventListener('change',e=>{
   const f=e.target.files?.[0];
