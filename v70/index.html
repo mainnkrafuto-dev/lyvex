@@ -246,7 +246,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 対称・精密吸着 r9</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 反射描画・自動認識 r10</span></div>
 </header>
 
 <div id="wrap">
@@ -335,7 +335,7 @@ const TOUCH_OFFSET_CSS=126;
 
 const BLOCK_FACE=84*BASE_W/709, BLOCK_HALF_X=77.5*BASE_W/709, BLOCK_HALF_Y=77.5;
 // The crop is anchored at (354,720) in the 709×1536 calibration capture.
-let blockItems=[],blockEditing=false,blockEnabled=true,blockSelected=-1,blockPointer=null,blockNextType="normal",blockScanToken=0;
+let blockItems=[],blockEditing=false,blockEnabled=true,blockSelected=-1,blockPointer=null,blockNextType="normal",blockScanToken=0,blockAutoScanned=false;
 const blockImage=new Image(),karakuriImage=new Image();
 blockImage.src='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5Ojf/2wBDAQoKCg0MDRoPDxo3JR8lNzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzf/wAARCAAqACoDASIAAhEBAxEB/8QAGQAAAwEBAQAAAAAAAAAAAAAAAgUGBAMB/8QAMBAAAgEDAgQDBwQDAAAAAAAAAQIDAAQRBSESEzFRIkFxFBUjMkJhgQYzsdFSocH/xAAXAQEBAQEAAAAAAAAAAAAAAAAAAQMC/8QAGBEBAQEBAQAAAAAAAAAAAAAAAAEREgL/2gAMAwEAAhEDEQA/AFX6bjiu40drSK4lc5medcgDOwX8VWjRtICEixtTIMZQxjIqO0W7ez0+19nXDSR+Jz9PpWy1vpYZefEx52TnO/F9jW88xwqH0fSVQr7utiRtxCIVmn0PSokaeXT7cKhyW4AABTDTLxLi0W4kjMYZCTF1JI/x7iofVdW1O+u2jmVo4FfwwDoB3J8zTID1f3fcDk2thDFDn9wIAzf1UjJqFxG7Rh8hSRkjfaqSWcIu57Zz0FSVwc3EpwfnP80skFNa27S2NoUlwFQZxXS71KHTPEyCWdt1i4vCPux/5SWLVXtYUityDMVA8XRfx3rC8khlJkD5YZLkdTVDA6xqNzqcV5z29pU+Dh2CjsB5CrK7YahbrLK8Ud9w+JU2WX07GoGG5VBhF+IDu2P9Ua6gbeYSu7yP0C52FA7nRjEWbIK9xj8VNz8XOk2+o/zTRtSvLpHkuUjWNsYOcMfQefrS193Y8anfvUqxha8gTJ4/iL1yO1G2oR3QDtNh8ANxbUrnA5z7fUaAAdhWfdXDQ3qQ/LKAW6kb5oY7+2DZ3LDzYbUtwOwr3A7CndMM5LzmMry3Sx/jjJFdT7H5Tykdwo/uk+B2Fb4wOWu3kKdaY//Z';
 karakuriImage.src='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5Ojf/2wBDAQoKCg0MDRoPDxo3JR8lNzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzf/wAARCAAqACoDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAwUCBAYAAf/EAC0QAAIBBAEDAgQGAwAAAAAAAAECAwAEBREhEhMxIkEGFDJhFUJRcaHBU4GR/8QAGQEAAwEBAQAAAAAAAAAAAAAAAQIDAAQF/8QAHhEAAgICAgMAAAAAAAAAAAAAAAECEQMSE1EUITH/2gAMAwEAAhEDEQA/AF+Iv7bN3t7eC1EwBCQi4XhEA54+53R7LHtlLNLmNbC3SQ+iPsbbz7moS7x63sUQWOVFjUca47KfzXnwvdCPGWwJ51/FPN0h8EFJ0xk/w0wjLddlofmFtr+6oPiY4WO/k5CfG4SKc3OXPY7fSOn7e9LJLlE9eh9jup7s6lgh0JJ5Y2xc11BaxQzW7FkeNdEFT7GncXxZipIkk65V6lB0Y/G6zcd20OMuAPzyOV+/PvS3K2ajKXgBQATvwNgfUas3Xw8+UU2a3LzxT53IROdMJABs8cRqP6pNh7mAWkKvMi6HKlgDRMvfxW2Yyk6r1TPOVi9wvpXZpPcXk7OO7JG2x/iUb/3QlHZFceR43ZpDfx9JCTxAj26hVWW7jk8zxg/Zt1nkm9Z6li4PHp81L8TnjYhILYDwdxA0nEuyvlPoY3KqMUHUg9Ty6I/ShX6s99cN3RzKx+gfqa8uchHc48wuI1cAlBGvT+41UJI2aRmDkgkndOzmb9ibMZaZ8lddlU7TSEjY2f8AtURkLkqFcIyjwCPFRk5lcnk9RrqS2GgpyMxKnsx+nxXSZSeTW4oxrxrfFCrq2zNQeLKSxjpW3i9+TsmniTY8op+YkHHjoNZura/SP2opsDR//9k=';
@@ -529,7 +529,7 @@ function addManualBlock(type){
 function removeBlockAt(i){if(i<0||i>=blockItems.length)return;blockDeleted.push({item:blockItems[i],index:i});blockItems.splice(i,1);blockSelected=-1;invalidateBlockSnap();syncBlocks();}
 function undoBlockDelete(){if(!blockDeleted.length)return;const d=blockDeleted[blockDeleted.length-1];if(blockItems.some(b=>Math.hypot(b.x-d.item.x,b.y-d.item.y)<45)){document.getElementById('blockHelp').textContent='同じ位置にブロックがあります';return;}blockDeleted.pop();blockItems.splice(Math.min(d.index,blockItems.length),0,d.item);blockSelected=-1;syncBlocks();draw();}
 function blockFinish(){blockScanToken++;setBlockReadBusy(false);blockEditing=false;blockDeleteMode=false;blockAdding=false;cancelBlockGesture();blockSelected=-1;syncBlocks();draw();}
-blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;blockDeleteMode=false;blockSelected=-1;cancelBlockGesture();warmBlockSnap();syncBlocks();draw();};
+blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;blockDeleteMode=false;blockSelected=-1;cancelBlockGesture();warmBlockSnap();syncBlocks();draw();if(!blockAutoScanned)recognizeBlocks();};
 initBlockPalette();
 document.getElementById('blockDelete').onclick=()=>{blockDeleteMode=!blockDeleteMode;blockSelected=-1;cancelBlockGesture();syncBlocks();draw();};
 document.getElementById('blockUndo').onclick=undoBlockDelete;
@@ -915,7 +915,7 @@ let blockBoundaryCache={key:'',lines:[]};
 function drawBlockBoundaries(){if(!showWalls||!blockActive())return;const boxes=blockBoxes(),key=JSON.stringify(boxes);if(key!==blockBoundaryCache.key)blockBoundaryCache={key,lines:blockBoundarySegments(boxes,WALL)};const lines=blockBoundaryCache.lines;ctx.save();ctx.strokeStyle='rgba(255,194,119,.94)';ctx.lineWidth=2.5;ctx.setLineDash([]);ctx.beginPath();for(const [x,y,a,b] of lines){ctx.moveTo(x,y);ctx.lineTo(a,b);}ctx.stroke();ctx.restore();}
 
 async function recognizeBlocks(){
- if(!img||!blockEditing)return;
+ if(!img||!blockEditing||document.getElementById('blockRead').disabled)return;
  const token=++blockScanToken,source=img,button=document.getElementById('blockRead');
  setBlockReadBusy(true);blockDeleteMode=false;cancelBlockGesture();syncBlocks();
  try{
@@ -929,14 +929,14 @@ async function recognizeBlocks(){
   try{const extra=await supplementSymmetricBlocks(source,found,alive);if(alive())found.push(...extra);}catch(e){console.warn('Symmetry supplement unavailable; original detections retained',e);}
   if(token!==blockScanToken||source!==img||!blockEditing)return;
   let added=0;for(const b of found){if(blockItems.some(p=>Math.hypot(p.x-b.x,p.y-b.y)<45))continue;blockItems.push(b);added++;}
-  blockSelected=-1;blockAdding=false;syncBlocks();draw();
+  blockAutoScanned=true;blockSelected=-1;blockAdding=false;syncBlocks();draw();
   document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+(found.some(b=>b.candidate)?'｜黄色はタップして確定':'');
  }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='認識エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
  finally{if(token===blockScanToken){const info=document.getElementById('blockInfo').textContent;setBlockReadBusy(false);syncBlocks();document.getElementById('blockInfo').textContent=info;}}
 }
 document.getElementById('blockRead').onclick=recognizeBlocks;
 
-function resetBlocks(){blockEdgeCache=null;blockLiveModels=null;blockScanToken++;setBlockReadBusy(false);blockNextType="normal";blockItems=[];blockDeleted=[];blockDeleteMode=false;blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
+function resetBlocks(){blockAutoScanned=false;blockEdgeCache=null;blockLiveModels=null;blockScanToken++;setBlockReadBusy(false);blockNextType="normal";blockItems=[];blockDeleted=[];blockDeleteMode=false;blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
 
 function blockTrace(x,y,ax,ay,n,maxLen,wall,boxes){
  const eps=1e-7, tie=1e-6, points=[{x,y}]; let dx=ax-x,dy=ay-y,d=Math.hypot(dx,dy);
@@ -1139,7 +1139,7 @@ function drawGuide(){
   }
   ctx.strokeStyle='rgba(255,70,70,.95)';
   ctx.lineWidth=5;
-  ctx.lineCap='round';
+  ctx.lineCap='round';ctx.lineJoin='round';
   ctx.shadowColor='rgba(0,0,0,.7)';
   ctx.shadowBlur=4;
   ctx.beginPath();
@@ -1148,15 +1148,11 @@ function drawGuide(){
   ctx.stroke();
   ctx.restore();
 
-  // 最初の壁を越えた先を約1cmだけ点線で延長（反射線とは別の補助表示）
+  // Continue the unreflected direction from the first collision through the
+  // fixed field boundary, independently of the actual reflected trajectory.
   const firstRed=firstWallHit(ball.x,ball.y,ux,uy);
-  if(firstRed&&(!blockActive()||p[1]?.kind==='wall')){ drawBeyondWall(firstRed.x,firstRed.y,ux,uy,'#ff4646'); }
-
-  // 反射点
-  ctx.fillStyle='#fff';
-  for(let i=1;i<p.length-1;i++){
-    ctx.beginPath();ctx.arc(p[i].x,p[i].y,5,0,Math.PI*2);ctx.fill();
-  }
+  if(firstRed)drawBeyondWall(firstRed.x,firstRed.y,ux,uy,'#ff4646',blockActive()&&p[1]?.kind==='block'?p[1]:null);
+  const reverseDots=[];
 
   // キャラ円
   ctx.save();
@@ -1175,12 +1171,13 @@ function drawGuide(){
   const back=firstWallHit(ball.x,ball.y,-ux,-uy);
   if(blockActive()){
     const rp=trace(ball.x,ball.y,ball.x-ux,ball.y-uy,reverseCount,Math.max(3000,2500*(reverseCount+1)));
-    ctx.save();ctx.strokeStyle="#ffe45c";ctx.lineWidth=4;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(rp[0].x,rp[0].y);for(let i=1;i<rp.length;i++)ctx.lineTo(rp[i].x,rp[i].y);ctx.stroke();ctx.restore();
-    if(back&&rp[1]?.kind==="wall")drawBeyondWall(back.x,back.y,-ux,-uy,"#ffe45c");
+    ctx.save();ctx.strokeStyle="#ffe45c";ctx.lineWidth=4;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();ctx.moveTo(rp[0].x,rp[0].y);for(let i=1;i<rp.length;i++)ctx.lineTo(rp[i].x,rp[i].y);ctx.stroke();ctx.restore();
+    if(back)drawBeyondWall(back.x,back.y,-ux,-uy,"#ffe45c",rp[1]?.kind==="block"?rp[1]:null);
+    reverseDots.push(...rp.slice(1,-1));
   }else if(reverseCount===0){
     if(back){
       ctx.save();
-      ctx.strokeStyle='#ffe45c';ctx.lineWidth=4;ctx.lineCap='round';
+      ctx.strokeStyle='#ffe45c';ctx.lineWidth=4;ctx.lineCap='round';ctx.lineJoin='round';
       ctx.beginPath();ctx.moveTo(ball.x,ball.y);ctx.lineTo(back.x,back.y);ctx.stroke();
       ctx.restore();
       drawBeyondWall(back.x,back.y,-ux,-uy,'#ffe45c');
@@ -1189,7 +1186,7 @@ function drawGuide(){
     // 黄色線の最初の区間は反射計算に依存させず、必ずキャラ中心から最初の壁まで描く。
     // これにより反射回数や角度によって「反射前の線」まで消える問題を防ぐ。
     ctx.save();
-    ctx.strokeStyle='#ffe45c';ctx.lineWidth=4;ctx.lineCap='round';
+    ctx.strokeStyle='#ffe45c';ctx.lineWidth=4;ctx.lineCap='round';ctx.lineJoin='round';
     ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=4;
     ctx.beginPath();ctx.moveTo(ball.x,ball.y);
     if(back){ctx.lineTo(back.x,back.y);}else{ctx.lineTo(ball.x-ux*1000,ball.y-uy*1000);}
@@ -1201,23 +1198,26 @@ function drawGuide(){
       const reverseAutoLen=Math.max(3000,2500*reverseCount);
       const rp=trace(back.x,back.y,back.x-ux,back.y-uy,reverseCount-1,reverseAutoLen);
       ctx.save();
-      ctx.strokeStyle='#ffe45c';ctx.lineWidth=4;ctx.lineCap='round';
+      ctx.strokeStyle='#ffe45c';ctx.lineWidth=4;ctx.lineCap='round';ctx.lineJoin='round';
       ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=4;
       ctx.beginPath();ctx.moveTo(rp[0].x,rp[0].y);
       for(let i=1;i<rp.length;i++)ctx.lineTo(rp[i].x,rp[i].y);
       ctx.stroke();ctx.restore();
-      ctx.fillStyle='#fff';
-      for(let i=1;i<rp.length-1;i++){
-        ctx.beginPath();ctx.arc(rp[i].x,rp[i].y,5,0,Math.PI*2);ctx.fill();
-      }
+      reverseDots.push(back,...rp.slice(1,-1));
     }
   }
   // 赤線を最後に再描画し、黄色線と重なった区間でも赤線を前面に保つ。
-  ctx.save();ctx.strokeStyle='rgba(255,70,70,.98)';ctx.lineWidth=5;ctx.lineCap='round';ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=4;
+  ctx.save();ctx.strokeStyle='rgba(255,70,70,.98)';ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=4;
   ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(let i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y);ctx.stroke();ctx.restore();
+  // Mark actual reflection vertices only, AFTER every path stroke.
+  ctx.save();ctx.fillStyle='#fff';ctx.shadowBlur=0;ctx.setLineDash([]);
+  for(const q of [...reverseDots,...p.slice(1,-1)]){
+    ctx.beginPath();ctx.arc(q.x,q.y,5,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
 }
 
-function drawBeyondWall(x,y,dx,dy,color){
+function drawBeyondWall(x,y,dx,dy,color,start=null){
   // 最初の直線だけ壁の外へ点線延長。
   // 左右壁は画面端まで、上下壁は約2cm（基準座標で100px）。
   const hitLeft = Math.abs(x-WALL.L)<1e-4;
@@ -1241,7 +1241,7 @@ function drawBeyondWall(x,y,dx,dy,color){
   ctx.lineCap='round';
   ctx.setLineDash([7,8]);
   ctx.beginPath();
-  ctx.moveTo(x,y);
+  ctx.moveTo(start?.x??x,start?.y??y);
   ctx.lineTo(ex,ey);
   ctx.stroke();
   ctx.setLineDash([]);
