@@ -162,39 +162,51 @@ html.ios-standalone header { top: 0 !important; }
     background-clip: text;
   }
 }
-#blockPanel[hidden]{display:none!important}
-#blockPanel{margin-top:5px;background:#141922;border:1px solid #354154;border-radius:8px;padding:6px;display:grid;gap:5px}
-#blockPanel .block-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-#blockPanel button{min-height:32px}
-#blockInfo{font-size:10px;line-height:1.5;overflow-wrap:anywhere;color:#b8c8d8}
-#blockEdit.primary,#blockEnable.primary,#blockDone.primary{background:#155f98;border-color:#3aa8ef}
-#blockPanel .block-head{grid-template-columns:2fr 1fr}
-#blockPanel .block-add-row{grid-template-columns:1.35fr 1.25fr .9fr}
-#blockPanel .block-selection-row{grid-template-columns:1.1fr 1fr 1fr .8fr;align-items:center}
-#blockSelection[hidden]{display:none!important}
-#blockSelection{display:grid;gap:5px;border-top:1px solid #344154;padding-top:6px}
-#blockSelectionLabel{color:#ffcf79;font-weight:700;font-size:10px;line-height:1.4;text-align:center}
-#blockPanel .block-nudge button{font-size:19px;min-height:35px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-#blockDelete{color:#ffc0ba;border-color:#6b4145}
-#blockHelp{font-size:10px;line-height:1.5;color:#9ca9ba}
+/* v70 r7: compact block editing workspace; leave guide geometry untouched. */
+#blockPanel[hidden],#blockSelection[hidden],#blockAlign[hidden],#blockZoom[hidden]{display:none!important}
+#dock.block-workspace>.controls{display:none!important}
+#blockPanel{margin-top:6px;padding:8px;background:#141922;border:1px solid #354154;border-radius:10px;display:grid;gap:7px;min-width:0}
+#blockPanel .block-row{display:grid;gap:5px;min-width:0;align-items:stretch}
+#blockPanel button{min-width:0;min-height:35px;padding:6px 4px;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #blockPanel button:disabled{opacity:.42;cursor:default}
-#blockAlign[hidden],#blockZoom[hidden]{display:none!important}
-#blockAlign{display:grid;gap:5px;border-top:1px solid #344154;padding-top:6px}
-#blockPanel .block-align-actions{grid-template-columns:1fr 1fr 1fr}
-#blockPanel .block-overlay-row{grid-template-columns:1fr 2fr;align-items:center}
-.block-overlay-row label{font-size:10px;display:flex;gap:6px;align-items:center;color:#b8c8d8;white-space:nowrap}
+#blockPanel .block-head{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+#blockPanel .block-add-row{grid-template-columns:repeat(2,minmax(0,1.15fr)) minmax(0,1fr)}
+#blockEdit.primary,#blockEnable.primary,#blockDone.primary{background:#155f98;border-color:#3aa8ef}
+#blockRead{background:#253448;border-color:#455971}
+#blockRead[aria-busy=true]{opacity:.8}
+#blockRead[aria-busy=true]::before{content:"";height:11px;width:11px;border:2px solid #a8c5f94f;border-top-color:#a8d8ff;border-radius:50%;margin-right:5px;animation:rankRotate .8s linear infinite}
+#blockInfo{font-size:10px;line-height:1.45;overflow-wrap:anywhere;color:#b8c8d8;min-width:0}
+#blockSelection{display:grid;gap:6px;border-top:1px solid #303948;padding-top:7px;min-width:0}
+.block-selection-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#blockSelectionLabel{color:#ffcf79;font-size:11px;font-weight:700;white-space:nowrap}
+#blockSnapStatus{font-size:11px;font-weight:600;color:#70e0ba;min-width:0;overflow-wrap:anywhere;text-align:right}
+#blockPanel .block-selection-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+#blockDelete{color:#ffc0ba;border-color:#654149}
+#blockDetails{min-width:0;border:1px solid #303948;border-radius:8px;background:#10151d;overflow:hidden}
+#blockDetails summary{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:8px 9px;min-height:33px;font-size:11px;font-weight:600;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent;user-select:none}
+#blockDetails summary::-webkit-details-marker{display:none}
+.block-chevron{width:8px;height:8px;border-right:1.5px solid #a7b5c6;border-bottom:1.5px solid #a7b5c6;transform:rotate(45deg) translateY(-2px);transition:transform .18s ease}
+#blockDetails[open] .block-chevron{transform:rotate(225deg) translateY(-2px)}
+.block-detail-inner{display:grid;gap:6px;padding:0 7px 7px;min-width:0}
+#blockPanel .block-nudge{grid-template-columns:repeat(4,minmax(0,1fr))}
+#blockPanel .block-nudge button{font-size:19px;min-height:35px;user-select:none;-webkit-user-select:none}
+#blockPanel .block-align-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+#blockPanel .block-overlay-row{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center}
+.block-overlay-row label{font-size:10px;display:flex;gap:6px;align-items:center;color:#b8c8d8;white-space:nowrap;min-width:0}
 .block-overlay-row input{width:100%;min-width:0;accent-color:#4db9ff}
-.block-preview-row{display:flex;gap:9px;align-items:center;min-width:0}
-#blockZoom{width:min(38vw,156px);height:auto;flex:none;background:#10151e;border:1px solid #465264;border-radius:6px;box-shadow:none;touch-action:auto}
-.block-preview-text{min-width:0;display:flex;flex-direction:column;gap:5px;font-size:11px;color:#cbd2dc;overflow-wrap:anywhere}
-.block-preview-text small{font-size:10px;color:#9ca9ba}#blockSnapStatus{color:#70e0ba;font-size:12px;min-height:16px}
+#blockPanel .block-preview-row{display:flex;gap:8px;align-items:center;min-width:0}
+#blockZoom{width:min(37vw,144px);height:auto;flex:none;background:#10151e;border:1px solid #465264;border-radius:6px;box-shadow:none;touch-action:pan-y}
+.block-preview-text{min-width:0;display:flex;flex-direction:column;gap:4px;font-size:10px;color:#aab6c6;overflow-wrap:anywhere}
+#blockHelp{font-size:10px;line-height:1.45;color:#9ca9ba}
+@media(prefers-reduced-motion:reduce){.block-chevron{transition:none}}
+@media(max-width:360px){#blockPanel{padding:6px;gap:5px}#blockPanel button{font-size:10px;padding-inline:2px}}
 </style>
 </head>
 <body>
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 ライブ吸着 r6</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 ブロックUI r7</span></div>
 </header>
 
 <div id="wrap">
@@ -212,18 +224,23 @@ html.ios-standalone header { top: 0 !important; }
       <button id="blockEdit">ブロック</button>
     </div>
     <div id="blockPanel" hidden>
-      <div class="block-row block-head"><button id="blockRead">ブロック読み込み</button><button id="blockDone" class="primary">完了</button></div>
-      <div class="block-row block-add-row"><button id="blockAdd">＋ 通常ブロック</button><button id="blockAddK">＋ からくり</button><button id="blockEnable">判定 ON</button></div>
+      <div class="block-row block-head"><button id="blockRead" aria-busy="false">ブロック読み込み</button><button id="blockDone" class="primary">完了</button></div>
+      <div class="block-row block-add-row"><button id="blockAdd">＋ 通常</button><button id="blockAddK">＋ からくり</button><button id="blockEnable">判定 ON</button></div>
       <div id="blockInfo" role="status"></div>
       <div id="blockSelection" hidden>
-        <div class="block-row block-selection-row"><span id="blockSelectionLabel"></span><button id="blockType">通常</button><button id="blockIndividual">個別 ON</button><button id="blockDelete">削除</button></div>
-        <div class="block-row block-nudge"><button id="blockLeft" aria-label="左へ1px">←</button><button id="blockUp" aria-label="上へ1px">↑</button><button id="blockDown" aria-label="下へ1px">↓</button><button id="blockRight" aria-label="右へ1px">→</button></div>
+        <div class="block-selection-header"><span id="blockSelectionLabel"></span><strong id="blockSnapStatus" aria-live="polite"></strong></div>
+        <div class="block-row block-selection-row"><button id="blockType">通常</button><button id="blockIndividual">個別 ON</button><button id="blockDelete">削除</button></div>
+        <details id="blockDetails">
+          <summary>微調整・表示設定<span class="block-chevron" aria-hidden="true"></span></summary>
+          <div class="block-detail-inner" id="blockAlign">
+            <div class="block-row block-nudge"><button id="blockLeft" aria-label="左へ1px">←</button><button id="blockUp" aria-label="上へ1px">↑</button><button id="blockDown" aria-label="下へ1px">↓</button><button id="blockRight" aria-label="右へ1px">→</button></div>
+            <div class="block-row block-align-actions"><button id="blockSnapToggle">吸着 ON</button><button id="blockSnapNow">位置合わせ</button><button id="blockZoomToggle">拡大 ON</button></div>
+            <div class="block-row block-overlay-row"><button id="blockOverlayToggle">画像 ON</button><label>透明度 <input id="blockOpacity" type="range" min="15" max="85" step="5" value="55"></label></div>
+            <div class="block-preview-row"><canvas id="blockZoom" width="224" height="224" hidden></canvas><div class="block-preview-text">位置合わせプレビュー<span>画像OFFで元の模様を確認</span></div></div>
+          </div>
+        </details>
       </div>
-      <div id="blockAlign" hidden>
- <div class="block-row block-align-actions"><button id="blockSnapToggle">吸着 ON</button><button id="blockSnapNow">位置合わせ</button><button id="blockZoomToggle">拡大 ON</button></div>
- <div class="block-row block-overlay-row"><button id="blockOverlayToggle">画像 ON</button><label>透明度 <input id="blockOpacity" type="range" min="15" max="85" step="5" value="55"></label></div>
- <div class="block-preview-row"><canvas id="blockZoom" width="224" height="224" hidden></canvas><div class="block-preview-text"><span>位置合わせプレビュー</span><strong id="blockSnapStatus" aria-live="polite"></strong><small>画像OFFで元の模様を確認</small></div></div>
- </div><div id="blockHelp">ブロックをタップで選択。選択中は指をどこに置いてもドラッグで微調整。</div>
+      <div id="blockHelp">タップで選択・ドラッグで位置調整</div>
     </div>
     <div class="controls">
       <div class="control control-full">
@@ -293,6 +310,8 @@ function blockBoxes(){return blockEnabled?blockItems.filter(b=>b.active!==false)
 function blockActive(){return blockEnabled&&blockItems.some(b=>b.active!==false);}
 function syncBlocks(){
  blockPanel.hidden=!blockEditing;
+ document.getElementById('dock').classList.toggle('block-workspace',blockEditing);
+ blockEdit.setAttribute('aria-expanded',String(blockEditing));
  blockEdit.classList.toggle('primary',blockEditing);
  blockEdit.textContent=blockItems.length?'ブロック '+blockItems.length+(blockEnabled?'':' OFF'):'ブロック';
  blockEnable.textContent='判定 '+(blockEnabled?'ON':'OFF');
@@ -301,7 +320,8 @@ function syncBlocks(){
  document.getElementById('blockInfo').textContent='通常 '+blockItems.filter(b=>b.type!=='karakuri'&&!b.candidate).length+'個・からくり '+blockItems.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個'+(blockItems.some(b=>b.candidate)?'・確認候補 '+blockItems.filter(b=>b.candidate).length+'個':'');
  document.getElementById('blockSelection').hidden=!sel;
  document.getElementById('blockAlign').hidden=!sel;
- document.getElementById('blockZoom').hidden=!sel||!blockZoomVisible;
+ const details=document.getElementById('blockDetails');if(!sel||!blockEditing)details.open=false;
+ document.getElementById('blockZoom').hidden=!sel||!blockZoomVisible||!details.open;
  document.getElementById('blockSnapToggle').textContent='吸着 '+(blockSnapEnabled?'ON':'OFF');
  document.getElementById('blockOverlayToggle').textContent='画像 '+(blockOverlayVisible?'ON':'OFF');
  document.getElementById('blockZoomToggle').textContent='拡大 '+(blockZoomVisible?'ON':'OFF');
@@ -310,7 +330,7 @@ function syncBlocks(){
  document.getElementById('blockType').textContent=sel?.type==='karakuri'?'からくり':'通常';
  document.getElementById('blockIndividual').textContent=sel?.candidate?'確定する':'個別 '+(sel?.active===false?'OFF':'ON');
  document.getElementById('blockIndividual').disabled=!sel;
- document.getElementById('blockHelp').textContent=sel?'ドラッグ中に画像・行列へ吸着。離す方向に引くと解除。矢印は1pxずつ。':'補正したいブロックをタップ。追加ボタンで半透過画像を配置。';
+ document.getElementById('blockHelp').textContent=sel?'ドラッグで移動・タップで切替':'タップで選択・ドラッグで位置調整';
 }
 function drawBlocks(){
  if(!blockEditing)return;
@@ -468,7 +488,7 @@ function addManualBlock(type){
  if(!blockItems.some(b=>Math.abs(b.x-cx)<82&&Math.abs(b.y-cy)<82))best={x:cx,y:cy};
  blockItems.push({...best,type,active:true});blockSelected=blockItems.length-1;blockAdding=false;cancelBlockGesture();syncBlocks();draw();
 }
-function blockFinish(){blockScanToken++;const read=document.getElementById('blockRead');read.disabled=false;read.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockEditing=false;blockAdding=false;cancelBlockGesture();blockSelected=-1;syncBlocks();draw();}
+function blockFinish(){blockScanToken++;const read=document.getElementById('blockRead');read.disabled=false;read.setAttribute('aria-busy','false');read.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockEditing=false;blockAdding=false;cancelBlockGesture();blockSelected=-1;syncBlocks();draw();}
 blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;blockSelected=-1;cancelBlockGesture();warmBlockSnap();syncBlocks();draw();};
 document.getElementById('blockAdd').onclick=()=>addManualBlock('normal');
 document.getElementById('blockAddK').onclick=()=>addManualBlock('karakuri');
@@ -484,6 +504,7 @@ document.getElementById('blockSnapNow').onclick=()=>snapSelectedBlock(true);
 document.getElementById('blockZoomToggle').onclick=()=>{blockZoomVisible=!blockZoomVisible;syncBlocks();draw();};
 document.getElementById('blockOverlayToggle').onclick=()=>{blockOverlayVisible=!blockOverlayVisible;syncBlocks();draw();};
 document.getElementById('blockOpacity').oninput=e=>{blockOpacity=Number(e.target.value)/100;draw();};
+document.getElementById('blockDetails').addEventListener('toggle',()=>{if(blockEditing)drawBlockZoom();});
 /* Template recognition. Work from the original screenshot, never from drawn guides.
    Upper face patches tolerate bottom HUD/laser occlusion. Color rejects lookalike panels.
    The measured collision geometry is deliberately not changed by recognition. */
@@ -707,7 +728,7 @@ async function snapSelectedBlock(force=false){
 }
 function drawBlockZoom(){
  const z=document.getElementById('blockZoom'),b=blockItems[blockSelected];
- z.hidden=!blockZoomVisible||!b||!blockEditing;if(z.hidden||!img)return;
+ z.hidden=!blockZoomVisible||!b||!blockEditing||!document.getElementById('blockDetails').open;if(z.hidden||!img)return;
  const c=z.getContext('2d'),w=z.width,h=z.height,span=112,k=w/span,ox=b.x-span/2,oy=b.y-span/2;
  c.clearRect(0,0,w,h);c.fillStyle='#0b0f16';c.fillRect(0,0,w,h);
  c.save();c.scale(k,k);c.translate(-ox,-oy);c.drawImage(img,0,0,BASE_W,BASE_H);
@@ -718,7 +739,7 @@ function drawBlockZoom(){
 async function recognizeBlocks(){
  if(!img||!blockEditing)return;
  const token=++blockScanToken,source=img,button=document.getElementById('blockRead');
- button.disabled=true;button.textContent='認識中…';cancelBlockGesture();
+ button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='認識中…';cancelBlockGesture();
  for(const id of ['blockAdd','blockAddK','blockDelete','blockType','blockIndividual','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=true;
  try{
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -730,13 +751,13 @@ async function recognizeBlocks(){
   if(token!==blockScanToken||source!==img||!blockEditing)return;
   let added=0;for(const b of found){if(blockItems.some(p=>Math.hypot(p.x-b.x,p.y-b.y)<45))continue;blockItems.push(b);added++;}
   blockSelected=-1;blockAdding=false;syncBlocks();draw();
-  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+'｜部分・輪郭照合 r6。黄色の候補は選択して確定。';
- }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='部分・輪郭照合 r6 エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
- finally{if(token===blockScanToken){button.disabled=false;button.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;document.getElementById('blockDelete').disabled=blockSelected<0;document.getElementById('blockIndividual').disabled=blockSelected<0;}}
+  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+(found.some(b=>b.candidate)?'｜黄色はタップして確定':'');
+ }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='認識エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
+ finally{if(token===blockScanToken){button.disabled=false;button.setAttribute('aria-busy','false');button.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;document.getElementById('blockDelete').disabled=blockSelected<0;document.getElementById('blockIndividual').disabled=blockSelected<0;}}
 }
 document.getElementById('blockRead').onclick=recognizeBlocks;
 
-function resetBlocks(){blockEdgeCache=null;blockLiveModels=null;for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
+function resetBlocks(){blockEdgeCache=null;blockLiveModels=null;for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").setAttribute("aria-busy","false");document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
 
 function blockTrace(x,y,ax,ay,n,maxLen,wall,boxes){
  const eps=1e-7, tie=1e-6, points=[{x,y}]; let dx=ax-x,dy=ay-y,d=Math.hypot(dx,dy);
