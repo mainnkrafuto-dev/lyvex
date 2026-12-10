@@ -174,7 +174,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 ブロック試用版</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 ブロック認識 r3</span></div>
 </header>
 
 <div id="wrap">
@@ -359,44 +359,52 @@ function scanBlockPixels(raw,width,height,templates){
 /* Partial-face detector: independent patches, RGB NCC, neighboring lattice evidence.
    Sources are user-supplied screenshots, resized to the fixed 710×1536 canvas.
    Geometry is unchanged; even a block centered behind the HP bar is allowed. */
-const partialBlockRefs=[["normal","UklGRngCAABXRUJQVlA4IGwCAABwDACdASowADAAPlEijUSjoiEXHATMOAUEsYBjshBBA1q+Jv8OetGk3BpqyxVvkHQrI1c7363UswEhQIJg0PzMNjFegthoi18TLEb7TQ+ddKHLz4cuItDpwJrQVolJLENrze581TvjB7dwJ4AA/qNf+/R/gSh5wxLlZeA64KDjavuUITdjyq/0OmVLepAMr2pwpL6R19YReJLwRfLtOJXyg14NMoX7afz+zLaflb/4yKNl9h9kNtQRHfxoD+Z4lD4hI1mRWu4HcyZWmh//mvjyhY5jvpplBm8HPTDEg8ezQI+tDy2J4nCznSrwiYYEs1KX8ycYk9Qt4w1cdAMBqUne1wNgTkWJeSpRnCPliJevRw6bzHrrug5mmH2UfGLnPseIqtROjG/tLkxboXeENhvztJToG6eD8A4dLBDD+P2UPjTiMfdVv9UE/umKZqa1gMOLN65kN1rgKzBxT7pNSamtYH8Nf8EeWa41XQRp8dFGqgLaT0RgZP3lYo5HiBBN8VlBi7KZYwj5lWigXZ1RBsELUVFkXSM/m5B2dfYjWj9u/9MUFTE2/KOn7fV/Upfzp5aTGBwsRiBZFUOpcUvBxbuPbyjMvGcm9PlW1fYGqUCNoqAsOYg7FhlvpOnL7k01iQxfSTsNsuJVYRwPh3OYFPe0xawrFb5nHnskkUVRfm77prsdoijXNvuLZKUyhy5pv3dNkJtIk1PTOQAc8gMcP24RUdJfbrNTA2IeLg/VWZPAnhSTQkdIOVfzy4uI05vp536fKIXmY1xRdC7zE+UOBjlmmIyfrtfTYMDzjvgZvqxsDBoi0CA2F2oXSoAAAA=="],["normal","UklGRtwCAABXRUJQVlA4INACAABQDACdASowADAAPlEejUQjoaEVXVaoOAUEsoBgh9c9B1l+H/++0D62hn9neaUrtb6pY0qZrSnkHTxLqbTadqxQq2R27ykWCRt3ja6zOnICNKuPr7gzbJHpc0iWNCV3QRWAZn5JOZ6SH75HgAD+iby5/9Ms/+LHGxojtuKeV/knFaw6a2KnPA78ReD65mo286swWKeA/bL6i72FBpz8k9spgDhfX09x+qzKcoax9POq727SmlHnd9CMzffvdff6MlQdj5Q+67AruUUXKfoeVWeknnJe7zEy6tMsKpIXIkWIUjfPXAyjMzQlQO1U2dZfpR41I+BSYJYUkuA78GqPtaCOtSEkMQrVfe9w/TCYMXZ9O3EpDw8/5AJtm8u1nJYabJ/ldo/sCm71sY50mYUipv51tz0w1+rDlho76UPW00jNtdiCQ6mEJmWwVxdDBCSa19Ed5fvgY0hHtyPinxfTUfQtsGbfGvtT0pttIpHgBdxYyoDWp55BViVr2flJtFSqDH0pn2bKRupgajvPzwI8ATzUGa2QMZaD4hPFkkjv0Da0RsIhVw4KsLDf0mpXvdE7U5//ONsJoNSX/YeFQoJb4EcRFg2K3TUiRaFqHxvtRTr1jTQwwtpx1h5Fxb0mytPEdrzOpDrvldDSBp/hxe+ctZMzKhzTKdeKNaR8j67NE0jo/7v+d7gJbyvC0czvoBi1D/jPtGeTwGaOZOciIlggB4Ml7Z6iLeeSZPvO1XQgbs0pmbzAqcVaA/xTM343L6EzUGNF1/vfZBB3RR/r9nv/fBpzSSOGgsIq0Z3moZe4R5rhY9APJVW8EUB61iTvbYLkM0RXJ2mtbefHYQXGCTwJEeMeblTLEwqZeNMyo77BuuFN1zG8CsyQVQIZY2qI8Zy1JUs67L8FtMwXJa5BcUzs4/wKtQ+dOCJ37VXedy4fvQ4UY6Wv4vM0iTQVq/RZVG2AAAA="],["karakuri","UklGRowCAABXRUJQVlA4IIACAACQCwCdASowADAAPk0gjEQioiEVXVdUKATEoAqSfVyVAt8Ross0Qk4mIlvCborg8Cx1FAxTnK+10YuGNa4zkcBZnAFuNEpu4uCKfF0gZfYhLy/c+xnkwqtUkWinDas7OPb7fqIhgAD+W9x7EjFzPtz1dLJrxVTMkPImzcbZt947fsB7A29q7TGjMrwv/k25IWi9xAv4PnCC4iKqKhxw20l8YWPQ2eFSf/I1oxbcpuiS4ivxohUoMEM74uIp8TKSLsbM4CYnAC6z/paEdlJXG+R7TYlFxDvNVc6YpxMZu3HyqY8V4C8rUM2pr6O/EeMv3mNywj5rB1ghLjMLD3UZsl2dnXcJIhq2Qhin1j7ePmgf8QZcFa61FoC2dMRN/QP4+MaJMN6lINMBHh1HWymoh/xZZtirKvu1cW2oGwbiJKBMq8nZpEvsWLK9L52YPZiSL2E11oZrgI7k3cEfgKQ7qOlMznObw8NtLv6r9vuhJVaWGeJe13sADr5XH+GXgnTJvBfC5A0K83tw+oXO2KC53FD7wmtP0djSsZU2iWMkE220WYFsk0Ojsk02OKZ7lyn8ZZRrUQUg86KDGRwvBsOpMKL7GKyVdzykh75B+LI1LD5OCOGdjhyH16Cmer8KcID34LHvQ+/RiPOZ6npNtOQy/gGqgZox55SrMzB6LvSxNmNiAIm2/MheVhuAs6wqAZ65AuNrEtJPx70Bi+y5aS5rB1bU/KxfeLzifR9ivyUguo/3oqBiuWyQnUSUO4xYphtjd5eqSmPEaPx/8Uob2rQKSOYq0s8zVA54YlKzjsW+lRg4QjCGCtttUFeu7xNiYO0GlD62bPe6Xd9iyApR8Y1aE6AA"]];
+const partialBlockRefs=[["normal","UklGRoQCAABXRUJQVlA4IHgCAADwCwCdASowADAAPlEijUQjoiEXHATMOAUEsYBh8A70oOaMCIqme/uR1bfewOhgdNZQ4ug6j1K6oJRvSflzMn5M8K0jmnFHuSyg89FAn979DKfdYn+93YalIcsoNh0W7dqviT/Knr7vyAD+o1/7lwfoim3vpx/jJP+8dHns1zLN0g2f0DIEhzyly284KWWWMtsJNPWpZ0HD+8hY4VTVyMNcfwE/P7Mtp+Vv/jIo2Xzwqvgzgx/OB02EdPFg2X3X0jhHq9kNVRlXVgxRXCJwhTp78yUqVk550oLPqyPNdeitoTSuCjwDiWFcT20ABUi/qiuSlzXB9kpauP9leuTxZiI+E6bRQ5GvzA0tDPSbTDxXUo25TomZO2oMW0e/0Tp0KU3s0665HOy4mKkV32kNEdMhXLPBnBzLTloHSIMtv3ZgZdhp+ew//HXjSgU1/nSVJeYOgExN/qooR/sm1cGhdHUH4vlkt/DX/AiUZ0F0ks0Hx0UZWWXOo64DpoIoBqbIXGl9pzP1TPgZ3MWEsGax9Nx3jEBsgmykx6J2osl/3oecfZJdnqC28XwjDMWEslvGBLWdtGoZzaxJRcp314As8+fsV8klMqBdNwo9xu6sCVFUDs5CARs4/dTLhBXL7rwh49ZAUE/7NN9u0Xz7+c2yYebI02/Jg27zgHsiFr3kNKoUhduUbLrWgcxhQQtZGcxArOydckidED1+WolsNobRmLEDH4vmGfzAITmIp432SE3uXJFqIX8u/x8tP9aLZR70Cd9vztmdkO+Lk6qtVqR+K0KeTTuVRbXB+iXMIm5grvOGDN7ohGQR8hUB2BJkSFJx7AfM+nTq/JgAAA=="],["normal","UklGRtQCAABXRUJQVlA4IMgCAABwDACdASowADAAPlEejUQjoaEXHAZkOAUEsoBlHKCsWt7DinFT/faH9bQ120QMjVnt9VLs+uHYOCIqPZpgPA3XapgbfFKa90Pneuc533kj1ZpSslejb1xDZkpJQdj0J095SlbFRBpK+92RzgAA/om8uf/RaB/mCqqIFyV6CNrX2YkTUE92KnphR+mjXa1CSlhThfMJQCOfisQ6Wv9oW9P7068mLVBlub7vMmGWsJosO/GUPtMQutlm6RyH8KTVNGNjAs3ZYSIGQJi77BrmHV34aYTYihqqwNIf63E+7qSdN13b8DoA9yI1gwbZxRmbgAJNrGqPRJbbXX88qDq4HEGmiPN7us9DfXPfphMGFs4lTZsRCJoRcoX17U+JX6nq62/vZ5Hy3AHexlgOwuOsuCbagtiBgL6bG5zG4h9VTGp42JQQUIXlYmkkiUgzSetM5TQY5rOeJ+eV/OT1nVMMVUdUHC7eVtefq0EaSK6FwDWw8XJhX3l77RXhquj9pPlmhPeWa/BKoS4T31MTI9dfIoZdtCpTNkiItlUXhtaMJAgclQhGKAx6oSBjpGCfrWdmX3KFwaF4D+XmDmQU+vum1HGlz/x9nceFofG/VA49uDRm3w19jrRWeJ14VIELFaAML9qBobPXV5UGkB5O7fyuoxAgin4azFCVtpAEd50RAHbnnCaYF1c5KskhxMs6bx0Tl6jPV+fhwp6GTWpoFPIxJbedwV79HpuyB1So/W15X1bmzdtzi6eZsYQ2ZqzuAVSgmGC7/TBhflXTMURFmfX73UO/BjpfySSSvLDiymDKlC++LVIKvP8n7ReXErvMOKAaB5steNu5pMJOKhJ+rqnb0ipnCrm9VHcAiZXA3Y/cpbENcAWrtKwRnOmTEM4plGnFI3D0ev2hgJuH2Co/MKKSDf83+lKpT5m/XQ178yy/SAjOpNpYsd3oOFAA"],["karakuri","UklGRpYCAABXRUJQVlA4IIoCAADQCwCdASowADAAPk0ejEQioaEXHAcwKATEoAnTONOOULosd0VkBGMVzKbWrexZ8yMdRQMU6t+NILj9snpjYJnpLaHyMSXOAs13uJeKESHyZEWx1gBM3WL39s7IwogkjAiXfUx/HiYAAP3jb0btyMLPmLyLgjECGQ2Ba2GECwvTEdX5Uu6XC4yRmZw3RYuGN1f1DDGI4U40JcMMwSzMHKcVCIWl9zXplx/4BmEKqPfXZrJHobcqMjtRV9hfICvWU/P37SQDvNUwq4Yue58TxkyQ7FYv/wbbJ/zHjNLrPn5DsKxwnnKc9GxkLfO/+QGcgQl8SvHuBMAndYvrf5nMnmr0vRRYRCnXLdORu3aVmbZadrxqa6/hsi8pUeCgN1ta9M+Pk8G9ED+4FBNmNgMr/Ih25XzyaED7381VkrdvUFGESqWtHiPT4n7fImBGv3h9UMXHc6e6NG2EGdwmNw2cfmbYFrau1Ah+qUqlOULfNi6rv9z320LRqMfsdhH2odjPLxvrkdimDOIDG8PQWiM+0RgC50uhdegWGpRwFPQ1k8mG8xnzMRpsgYvYRPJUttjYuStPeasTwM0hLbyar4SoY3oaYcIwp3zdUU9NPQDM6MA1tx0HiBogmyrS71LVkLxCdhKbBoJR1J4damzkfFokqht3UWLRcsUQt5PZSuvbNZ8P2YILMnyQEPYQGIarayDgO0eF1ktPaPBMY4HH8amqghozKwVW7LUgwwJf+xD3E42bQw8RW9cJEF5yojDtKyKOLgFZqYssEF82jTVVdrwkS0ViZOeDJ+K8Fw+M081wsFLruBEeWf6hFgJFeaMSA1dpNveHvFKfiJwunLViHI2KI666WrcLff5dQ5AAAA=="]];
 const partialNormalPatches=[[-36,-36,32,32],[4,-36,32,32],[-36,4,32,32],[4,4,32,32],[-20,-20,40,40],[-36,-12,32,24],[4,-12,32,24],[-20,-38,40,28],[-20,10,40,26],[-10,-36,40,28],[8,-32,28,60],[12,-8,24,40]];
 const partialKarakuriPatches=[...partialNormalPatches.slice(0,9),[-32,16,64,28],[-32,24,64,18],[-36,10,28,34],[8,10,28,34]];
 function partialCanvas(image,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d',{willReadFrequently:true});q.imageSmoothingQuality='high';q.drawImage(image,0,0,w,h);return c;}
-function partialRGB(cv,c){const rgba=cv.imread(c),rgb=new cv.Mat();try{cv.cvtColor(rgba,rgb,cv.COLOR_RGBA2RGB);return rgb;}catch(e){rgb.delete();throw e;}finally{rgba.delete();}}
-async function detectPartialBlocks(source,cv){
+function matchPatchJS(raw,w,h,ref,dx,dy,pw,ph,minY,maxY){
+ const n=pw*ph,step=w*4,off=new Int32Array(n),vals=new Float32Array(n*3),mean=[0,0,0];let j=0;
+ for(let y=0;y<ph;y++)for(let x=0;x<pw;x++){const k=((24+dy+y)*48+24+dx+x)*4;off[j]=y*step+x*4;for(let c=0;c<3;c++){const v=ref[k+c];vals[j*3+c]=v;mean[c]+=v/n;}j++;}
+ let energy=0;for(let i=0;i<n;i++)for(let c=0;c<3;c++){let k=i*3+c;vals[k]-=mean[c];energy+=vals[k]*vals[k];}
+ const ids=[];for(let y=1;y<ph;y+=3)for(let x=1;x<pw;x+=3)ids.push(y*pw+x);const sn=ids.length,sm=[0,0,0],sv=new Float32Array(sn*3),so=new Int32Array(sn);let se=0;
+ for(let i=0;i<sn;i++){so[i]=off[ids[i]];for(let c=0;c<3;c++)sm[c]+=vals[ids[i]*3+c]/sn;}
+ for(let i=0;i<sn;i++)for(let c=0;c<3;c++){const v=vals[ids[i]*3+c]-sm[c];sv[i*3+c]=v;se+=v*v;}
+ const rw=w-pw+1,rh=h-ph+1,out=new Float32Array(rw*rh);
+ for(let y=Math.max(0,minY+dy-1);y<=Math.min(rh-1,maxY+dy+1);y++)for(let x=0;x<rw;x++){
+  const base=(y*w+x)*4;let r=0,g=0,b=0,sq=0,dot=0;
+  for(let i=0,k=0;i<sn;i++){const p=base+so[i],a=raw[p],z=raw[p+1],v=raw[p+2];r+=a;g+=z;b+=v;sq+=a*a+z*z+v*v;dot+=a*sv[k++]+z*sv[k++]+v*sv[k++];}
+  let en=sq-(r*r+g*g+b*b)/sn;if(se>1&&en>1&&dot<.30*Math.sqrt(se*en))continue;
+  r=0;g=0;b=0;sq=0;dot=0;
+  for(let i=0,k=0;i<n;i++){const p=base+off[i],a=raw[p],z=raw[p+1],v=raw[p+2];r+=a;g+=z;b+=v;sq+=a*a+z*z+v*v;dot+=a*vals[k++]+z*vals[k++]+v*vals[k++];}
+  en=sq-(r*r+g*g+b*b)/n;if(en>1&&energy>1)out[y*rw+x]=dot/Math.sqrt(en*energy);
+ }
+ return {r:out,rw,rh};
+}
+async function detectPartialBlocks(source,alive=()=>true){
  const w=355,h=768,minY=Math.ceil((WALL.T-BLOCK_HALF_Y)/2),maxY=Math.floor((WALL.B+BLOCK_HALF_Y)/2);
- const c=partialCanvas(source,w,h),pixels=c.getContext('2d').getImageData(0,0,w,h).data;
- const src=partialRGB(cv,c),n=w*h;
+ const c=partialCanvas(source,w,h),pixels=c.getContext('2d').getImageData(0,0,w,h).data,n=w*h;
  const make=()=>({sum:new Float32Array(n),exact:new Float32Array(n),max:new Float32Array(n),count:new Uint8Array(n)});
  const maps={normal:make(),karakuri:make()};
- try{
  for(const [type,encoded] of partialBlockRefs){
   const im=new Image();im.src='data:image/webp;base64,'+encoded;await im.decode();
-  const ref=partialRGB(cv,partialCanvas(im,48,48)),m=maps[type];
-  try{
-   for(const patch of (type==='normal'?partialNormalPatches:partialKarakuriPatches)){
-    const [dx,dy,pw,ph]=patch.map(v=>Math.round(v/2));
-    const tpl=ref.roi(new cv.Rect(24+dx,24+dy,pw,ph)),result=new cv.Mat();
-    try{
-     cv.matchTemplate(src,tpl,result,cv.TM_CCOEFF_NORMED);
-     const rw=result.cols,rh=result.rows,r=result.data32F;
-     for(let y=minY;y<=maxY;y++){
-      const yy=y+dy;if(yy<0||yy>=rh)continue;
-      for(let x=Math.max(0,-dx);x<Math.min(w,rw-dx);x++){
-       const xx=x+dx,i=y*w+x;const v=r[yy*rw+xx];let best=v;
-       for(let j=Math.max(0,yy-1);j<=Math.min(rh-1,yy+1);j++)for(let k=Math.max(0,xx-1);k<=Math.min(rw-1,xx+1);k++){const a=r[j*rw+k];if(a>best)best=a;}
-       if(best>.65)m.sum[i]+=best-.65;if(v>.65)m.exact[i]+=v-.65;
-       if(best>m.max[i])m.max[i]=best;if(best>.80)m.count[i]++;
-      }
-     }
-    }finally{tpl.delete();result.delete();}
+  const ref=partialCanvas(im,48,48).getContext('2d').getImageData(0,0,48,48).data,m=maps[type];
+  for(const patch of (type==='normal'?partialNormalPatches:partialKarakuriPatches)){
+   if(!alive())return [];
+   const [dx,dy,pw,ph]=patch.map(v=>Math.round(v/2));
+   const {r,rw,rh}=matchPatchJS(pixels,w,h,ref,dx,dy,pw,ph,minY,maxY);
+   for(let y=minY;y<=maxY;y++){
+    const yy=y+dy;if(yy<0||yy>=rh)continue;
+    for(let x=Math.max(0,-dx);x<Math.min(w,rw-dx);x++){
+     const xx=x+dx,i=y*w+x,v=r[yy*rw+xx];let best=v;
+     for(let j=Math.max(0,yy-1);j<=Math.min(rh-1,yy+1);j++)for(let k=Math.max(0,xx-1);k<=Math.min(rw-1,xx+1);k++)best=Math.max(best,r[j*rw+k]);
+     if(best>.65)m.sum[i]+=best-.65;if(v>.65)m.exact[i]+=v-.65;
+     if(best>m.max[i])m.max[i]=best;if(best>.80)m.count[i]++;
+    }
    }
-  }finally{ref.delete();}
-  // Give rendering/input a chance between reference banks.
-  await new Promise(r=>setTimeout(r,0));
+   await new Promise(r=>setTimeout(r,0));
+  }
  }
- }finally{src.delete();}
  function peaks(type){
   const m=maps[type],div=type==='normal'?2:1,working=new Float32Array(n),out=[];
   for(let y=minY;y<=maxY;y++)for(let x=0;x<w;x++){
@@ -443,21 +451,15 @@ async function recognizeBlocks(){
  const token=++blockScanToken,source=img,button=document.getElementById('blockRead');
  button.disabled=true;button.textContent='認識中…';
  try{
-  await Promise.all([blockImage,karakuriImage].map(i=>i.decode?i.decode():Promise.resolve()));
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-  if(token!==blockScanToken||source!==img)return;
-  const c=document.createElement('canvas');c.width=178;c.height=384;const q=c.getContext('2d',{willReadFrequently:true});q.imageSmoothingQuality='high';q.drawImage(source,0,0,c.width,c.height);
-  let found,partialUsed=false;
-  try{
-   const cv=await window.opencvReady;
-   if(cv?.matchTemplate&&cv?.cvtColor){found=await detectPartialBlocks(source,cv);partialUsed=true;}
-  }catch(e){console.warn('Partial block detector fallback',e);}
-  if(!found)found=scanBlockPixels(q.getImageData(0,0,c.width,c.height).data,c.width,c.height,[blockTemplate(blockImage,'normal'),blockTemplate(karakuriImage,'karakuri')]);
+  const alive=()=>token===blockScanToken&&source===img&&blockEditing;
+  if(!alive())return;
+  const found=await detectPartialBlocks(source,alive);
   if(token!==blockScanToken||source!==img||!blockEditing)return;
   let added=0;for(const b of found){if(blockItems.some(p=>Math.hypot(p.x-b.x,p.y-b.y)<45))continue;blockItems.push(b);added++;}
   blockSelected=-1;blockAdding=false;syncBlocks();draw();
-  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+(partialUsed?'':'・簡易認識')+'。黄色の候補は選択して個別ON。';
- }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='認識できませんでした。手動追加は利用できます。';console.error(e);}
+  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+'｜部分照合 JS r3。黄色の候補は選択して個別ON。';
+ }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='部分照合 JS r3 エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
  finally{if(token===blockScanToken){button.disabled=false;button.textContent='ブロック読み込み';}}
 }
 document.getElementById('blockRead').onclick=recognizeBlocks;
