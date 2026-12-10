@@ -402,7 +402,13 @@ function liveBlockTarget(g,b,x,y,now){
  if(prior){
   if(prior.kind==='axis'){
    const lx=prior.lockX&&Math.abs(x-prior.x)<=BLOCK_SNAP_EXIT,ly=prior.lockY&&Math.abs(y-prior.y)<=BLOCK_SNAP_EXIT;
-   if(lx||ly){g.latch={...prior,lockX:lx,lockY:ly};return {...g.latch,x:lx?prior.x:x,y:ly?prior.y:y};}
+   if(lx||ly){
+    const nx=lx?prior.x:x,ny=ly?prior.y:y;
+    const next=blockGridTarget(blockItems,b,nx,ny);
+    if(next?.kind==='grid'&&Math.hypot(next.x-x,next.y-y)<=BLOCK_SNAP_EXIT){g.latch=next;return next;}
+    const overlaps=blockItems.some(q=>q!==b&&Math.abs(nx-q.x)<BLOCK_FACE*.85&&Math.abs(ny-q.y)<84*.85);
+    if(!overlaps){g.latch={...prior,x:nx,y:ny,lockX:lx,lockY:ly};return g.latch;}
+   }
   }else if(Math.hypot(x-prior.x,y-prior.y)<=BLOCK_SNAP_EXIT)return prior;
   g.latch=null;
  }
@@ -440,7 +446,7 @@ function blockMove(e,p){
   g.moved=true;
   if(g.index<0&&g.hit>=0){blockSelected=g.hit;g.index=g.hit;g.x=blockItems[g.hit].x;g.y=blockItems[g.hit].y;syncBlocks();}
  }
- if(g.index>=0&&blockItems[g.index]){blockSelected=g.index;const old=g.latch;const p=liveBlockTarget(g,blockItems[g.index],g.x+dx,g.y+dy,performance.now());blockPlace(p.x,p.y);if(g.latch&&!old){blockSnapFeedback(g.index,p.label);}else if(!g.latch&&old){invalidateBlockSnap();draw();}else draw();}
+ if(g.index>=0&&blockItems[g.index]){blockSelected=g.index;const old=g.latch;const p=liveBlockTarget(g,blockItems[g.index],g.x+dx,g.y+dy,performance.now());blockPlace(p.x,p.y);if(g.latch&&(!old||g.latch.kind!==old.kind)){blockSnapFeedback(g.index,p.label);}else if(!g.latch&&old){invalidateBlockSnap();draw();}else draw();}
  return true;
 }
 function blockUp(e){
