@@ -354,7 +354,7 @@ function drawBlocks(){
   const flash=selected&&i===blockSnapIndex&&performance.now()<blockSnapUntil;
   ctx.globalAlpha=1;ctx.lineWidth=flash?5:selected?4:3;
   if(flash){ctx.shadowColor='#70e0ba';ctx.shadowBlur=12;}
-  ctx.strokeStyle=blockDeleteMode?'#ff9ca9':flash?'#70e0ba':selected||b.candidate?'#ffcf79':b.active===false?'#8b9099':b.type==='karakuri'?'#f2a18f':'#79d6ff';
+  ctx.strokeStyle=blockDeleteMode?'#ff9ca9':flash?'#70e0ba':b.candidate?'#ffcf79':selected?'#a5e9ff':b.active===false?'#8b9099':b.type==='karakuri'?'#f2a18f':'#79d6ff';
   if(b.candidate||b.active===false)ctx.setLineDash([6,4]);
   ctx.strokeRect(x,y,BLOCK_FACE,84);ctx.setLineDash([]);ctx.shadowBlur=0;
   if(selected){
@@ -475,7 +475,6 @@ function blockMove(e,p){
   g.moved=true;
   if(g.index<0&&g.hit>=0){blockSelected=g.hit;g.index=g.hit;g.x=blockItems[g.hit].x;g.y=blockItems[g.hit].y;syncBlocks();}
  }
- if(blockDeleteMode)return true;
  if(g.index>=0&&blockItems[g.index]){blockSelected=g.index;const old=g.latch;const p=liveBlockTarget(g,blockItems[g.index],g.x+dx,g.y+dy,performance.now());blockPlace(p.x,p.y);if(g.latch&&(!old||g.latch.kind!==old.kind)){blockSnapFeedback(g.index,p.label);}else if(!g.latch&&old){invalidateBlockSnap();draw();}else draw();}
  return true;
 }
@@ -753,10 +752,11 @@ function chooseFineBlock(gr,models,cx,cy,r,lockX,lockY){
 }
 async function finishBlockPrecision(latch){
  if(!blockSnapEnabled||!blockEditing||blockDeleteMode||!img||document.getElementById('blockRead').disabled)return;
+ const index=blockSelected,source=img,b=blockItems[index];if(!b)return;
+ const expected=blockSnapRequest+(latch?0:1);
  if(!latch)await snapSelectedBlock();
- if(!blockEditing||!blockSnapEnabled||blockDeleteMode||blockPointer!==null)return;
- const b=blockItems[blockSelected];if(!b)return;
- const index=blockSelected,source=img,id=++blockSnapRequest,x=b.x,y=b.y,type=b.type;
+ if(expected!==blockSnapRequest||source!==img||blockSelected!==index||blockItems[index]!==b||!blockEditing||!blockSnapEnabled||blockDeleteMode||blockPointer!==null)return;
+ const id=++blockSnapRequest,x=b.x,y=b.y,type=b.type;
  // A fully aligned cell is already geometrically constrained. Never let noisy image evidence move it.
  const grid=blockGridTarget(blockItems,b,x,y,3);
  const lockX=latch?.kind==='grid'||grid?.kind==='grid'||!!latch?.lockX||!!grid?.lockX;
@@ -793,7 +793,8 @@ function blockBoundarySegments(boxes,wall){
  for(const y of ys){if(y<=wall.T+eps||y>=wall.B-eps)continue;for(let i=1;i<xs.length;i++){const a=xs[i-1],b=xs[i],mid=(a+b)/2;if(inside(mid,y-eps)!==inside(mid,y+eps))out.push([a,y,b,y]);}}
  return out;
 }
-function drawBlockBoundaries(){if(!showWalls||!blockActive())return;const lines=blockBoundarySegments(blockBoxes(),WALL);ctx.save();ctx.strokeStyle='rgba(0,220,255,.88)';ctx.lineWidth=2.5;ctx.setLineDash([10,7]);ctx.beginPath();for(const [x,y,a,b] of lines){ctx.moveTo(x,y);ctx.lineTo(a,b);}ctx.stroke();ctx.restore();}
+let blockBoundaryCache={key:'',lines:[]};
+function drawBlockBoundaries(){if(!showWalls||!blockActive())return;const boxes=blockBoxes(),key=JSON.stringify(boxes);if(key!==blockBoundaryCache.key)blockBoundaryCache={key,lines:blockBoundarySegments(boxes,WALL)};const lines=blockBoundaryCache.lines;ctx.save();ctx.strokeStyle='rgba(0,220,255,.88)';ctx.lineWidth=2.5;ctx.setLineDash([10,7]);ctx.beginPath();for(const [x,y,a,b] of lines){ctx.moveTo(x,y);ctx.lineTo(a,b);}ctx.stroke();ctx.restore();}
 
 async function recognizeBlocks(){
  if(!img||!blockEditing)return;
