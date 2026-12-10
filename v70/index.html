@@ -178,13 +178,23 @@ html.ios-standalone header { top: 0 !important; }
 #blockDelete{color:#ffc0ba;border-color:#6b4145}
 #blockHelp{font-size:10px;line-height:1.5;color:#9ca9ba}
 #blockPanel button:disabled{opacity:.42;cursor:default}
+#blockAlign[hidden],#blockZoom[hidden]{display:none!important}
+#blockAlign{display:grid;gap:5px;border-top:1px solid #344154;padding-top:6px}
+#blockPanel .block-align-actions{grid-template-columns:1fr 1fr 1fr}
+#blockPanel .block-overlay-row{grid-template-columns:1fr 2fr;align-items:center}
+.block-overlay-row label{font-size:10px;display:flex;gap:6px;align-items:center;color:#b8c8d8;white-space:nowrap}
+.block-overlay-row input{width:100%;min-width:0;accent-color:#4db9ff}
+.block-preview-row{display:flex;gap:9px;align-items:center;min-width:0}
+#blockZoom{width:min(38vw,156px);height:auto;flex:none;background:#10151e;border:1px solid #465264;border-radius:6px;box-shadow:none;touch-action:auto}
+.block-preview-text{min-width:0;display:flex;flex-direction:column;gap:5px;font-size:11px;color:#cbd2dc;overflow-wrap:anywhere}
+.block-preview-text small{font-size:10px;color:#9ca9ba}#blockSnapStatus{color:#70e0ba;font-size:12px;min-height:16px}
 </style>
 </head>
 <body>
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 手動補正 r4</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 吸着・輪郭認識 r5</span></div>
 </header>
 
 <div id="wrap">
@@ -209,7 +219,11 @@ html.ios-standalone header { top: 0 !important; }
         <div class="block-row block-selection-row"><span id="blockSelectionLabel"></span><button id="blockType">通常</button><button id="blockIndividual">個別 ON</button><button id="blockDelete">削除</button></div>
         <div class="block-row block-nudge"><button id="blockLeft" aria-label="左へ1px">←</button><button id="blockUp" aria-label="上へ1px">↑</button><button id="blockDown" aria-label="下へ1px">↓</button><button id="blockRight" aria-label="右へ1px">→</button></div>
       </div>
-      <div id="blockHelp">ブロックをタップで選択。選択中は指をどこに置いてもドラッグで微調整。</div>
+      <div id="blockAlign" hidden>
+ <div class="block-row block-align-actions"><button id="blockSnapToggle">吸着 ON</button><button id="blockSnapNow">位置合わせ</button><button id="blockZoomToggle">拡大 ON</button></div>
+ <div class="block-row block-overlay-row"><button id="blockOverlayToggle">画像 ON</button><label>透明度 <input id="blockOpacity" type="range" min="15" max="85" step="5" value="55"></label></div>
+ <div class="block-preview-row"><canvas id="blockZoom" width="224" height="224" hidden></canvas><div class="block-preview-text"><span>位置合わせプレビュー</span><strong id="blockSnapStatus" aria-live="polite"></strong><small>画像OFFで元の模様を確認</small></div></div>
+ </div><div id="blockHelp">ブロックをタップで選択。選択中は指をどこに置いてもドラッグで微調整。</div>
     </div>
     <div class="controls">
       <div class="control control-full">
@@ -286,6 +300,11 @@ function syncBlocks(){
  const sel=blockItems[blockSelected];
  document.getElementById('blockInfo').textContent='通常 '+blockItems.filter(b=>b.type!=='karakuri'&&!b.candidate).length+'個・からくり '+blockItems.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個'+(blockItems.some(b=>b.candidate)?'・確認候補 '+blockItems.filter(b=>b.candidate).length+'個':'');
  document.getElementById('blockSelection').hidden=!sel;
+ document.getElementById('blockAlign').hidden=!sel;
+ document.getElementById('blockZoom').hidden=!sel||!blockZoomVisible;
+ document.getElementById('blockSnapToggle').textContent='吸着 '+(blockSnapEnabled?'ON':'OFF');
+ document.getElementById('blockOverlayToggle').textContent='画像 '+(blockOverlayVisible?'ON':'OFF');
+ document.getElementById('blockZoomToggle').textContent='拡大 '+(blockZoomVisible?'ON':'OFF');
  document.getElementById('blockSelectionLabel').textContent=sel?'選択中 '+(blockSelected+1)+' / '+blockItems.length:'';
  document.getElementById('blockDelete').disabled=!sel;
  document.getElementById('blockType').textContent=sel?.type==='karakuri'?'からくり':'通常';
@@ -299,16 +318,18 @@ function drawBlocks(){
  const paint=(b,i)=>{
   const selected=i===blockSelected,x=b.x-BLOCK_FACE/2,y=b.y-42;
   // Unselected detections remain outlines; only the editable sprite is overlaid.
-  if(selected){
-   ctx.globalAlpha=.55;
+  if(selected&&blockOverlayVisible){
+   ctx.globalAlpha=blockOpacity;
    const sprite=b.type==='karakuri'?karakuriImage:blockImage;
    if(sprite.complete&&sprite.naturalWidth)ctx.drawImage(sprite,x,y,BLOCK_FACE,84);
    else{ctx.fillStyle='#657184';ctx.fillRect(x,y,BLOCK_FACE,84);ctx.strokeStyle='#d0d7e2';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+BLOCK_FACE,y+84);ctx.moveTo(x+BLOCK_FACE,y);ctx.lineTo(x,y+84);ctx.stroke();}
   }
-  ctx.globalAlpha=selected?1:.75;ctx.lineWidth=selected?3:2;
-  ctx.strokeStyle=selected||b.candidate?'#ffcf79':b.active===false?'#8b9099':b.type==='karakuri'?'#f2a18f':'#79d6ff';
+  const flash=selected&&i===blockSnapIndex&&performance.now()<blockSnapUntil;
+  ctx.globalAlpha=selected?1:.75;ctx.lineWidth=flash?5:selected?3:2;
+  if(flash){ctx.shadowColor='#70e0ba';ctx.shadowBlur=12;}
+  ctx.strokeStyle=flash?'#70e0ba':selected||b.candidate?'#ffcf79':b.active===false?'#8b9099':b.type==='karakuri'?'#f2a18f':'#79d6ff';
   if(b.candidate||b.active===false)ctx.setLineDash([6,4]);
-  ctx.strokeRect(x,y,BLOCK_FACE,84);ctx.setLineDash([]);
+  ctx.strokeRect(x,y,BLOCK_FACE,84);ctx.setLineDash([]);ctx.shadowBlur=0;
   if(selected){
    ctx.beginPath();ctx.moveTo(b.x-7,b.y);ctx.lineTo(b.x+7,b.y);ctx.moveTo(b.x,b.y-7);ctx.lineTo(b.x,b.y+7);ctx.stroke();
   }
@@ -316,7 +337,7 @@ function drawBlocks(){
  };
  blockItems.forEach((b,i)=>{if(i!==blockSelected)paint(b,i);});
  if(blockItems[blockSelected])paint(blockItems[blockSelected],blockSelected);
- ctx.restore();
+ ctx.restore();drawBlockZoom();
 }
 function blockPlace(x,y){const b=blockItems[blockSelected];if(!b)return;b.x=Math.max(0,Math.min(BASE_W,x));b.y=Math.max(WALL.T-BLOCK_HALF_Y,Math.min(WALL.B+BLOCK_HALF_Y,y));}
 let blockAdding=false,blockGesture=null;
@@ -328,6 +349,7 @@ function blockHit(p){
 function blockDown(e,p){
  if(!blockEditing)return false;
  if(blockPointer!==null||document.getElementById('blockRead').disabled)return true;
+ invalidateBlockSnap();
  const hit=blockHit(p),selected=blockItems[blockSelected];
  // A tap selects another block; a drag anywhere moves the already selected one.
  // Never jump the sprite to the finger, including when dragging from below.
@@ -351,8 +373,9 @@ function blockUp(e){
  const g=blockGesture;
  if(g&&!g.moved&&e.type==='pointerup'&&g.hit>=0){blockSelected=g.hit;syncBlocks();}
  blockPointer=null;blockGesture=null;draw();
+ if(g?.moved&&e.type==='pointerup'&&g.index>=0)snapSelectedBlock();
 }
-function cancelBlockGesture(){blockPointer=null;blockGesture=null;}
+function cancelBlockGesture(){blockPointer=null;blockGesture=null;invalidateBlockSnap();}
 function addManualBlock(type){
  if(!blockEditing||document.getElementById('blockRead').disabled)return;
  const cx=(WALL.L+WALL.R)/2,cy=(WALL.T+WALL.B)/2;
@@ -371,10 +394,15 @@ document.getElementById('blockAddK').onclick=()=>addManualBlock('karakuri');
 document.getElementById('blockDelete').onclick=()=>{if(blockSelected>=0)blockItems.splice(blockSelected,1);blockSelected=-1;cancelBlockGesture();syncBlocks();draw();};
 blockEnable.onclick=()=>{blockEnabled=!blockEnabled;syncBlocks();draw();};
 document.getElementById('blockDone').onclick=blockFinish;
-document.getElementById('blockType').onclick=()=>{const b=blockItems[blockSelected];if(b){b.type=b.type==='karakuri'?'normal':'karakuri';syncBlocks();draw();}};
+document.getElementById('blockType').onclick=()=>{const b=blockItems[blockSelected];if(b){invalidateBlockSnap();b.type=b.type==='karakuri'?'normal':'karakuri';syncBlocks();draw();}};
 document.getElementById('blockIndividual').onclick=()=>{const b=blockItems[blockSelected];if(b){b.active=b.active===false;if(b.active)b.candidate=false;syncBlocks();draw();}};
-for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]])document.getElementById(id).onclick=()=>{const b=blockItems[blockSelected];if(b){blockPlace(b.x+dx,b.y+dy);draw();}};
+for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]])document.getElementById(id).onclick=()=>{const b=blockItems[blockSelected];if(b){invalidateBlockSnap();blockPlace(b.x+dx,b.y+dy);draw();}};
 
+document.getElementById('blockSnapToggle').onclick=()=>{blockSnapEnabled=!blockSnapEnabled;invalidateBlockSnap();syncBlocks();draw();};
+document.getElementById('blockSnapNow').onclick=()=>snapSelectedBlock(true);
+document.getElementById('blockZoomToggle').onclick=()=>{blockZoomVisible=!blockZoomVisible;syncBlocks();draw();};
+document.getElementById('blockOverlayToggle').onclick=()=>{blockOverlayVisible=!blockOverlayVisible;syncBlocks();draw();};
+document.getElementById('blockOpacity').oninput=e=>{blockOpacity=Number(e.target.value)/100;draw();};
 /* Template recognition. Work from the original screenshot, never from drawn guides.
    Upper face patches tolerate bottom HUD/laser occlusion. Color rejects lookalike panels.
    The measured collision geometry is deliberately not changed by recognition. */
@@ -511,6 +539,80 @@ async function detectPartialBlocks(source,alive=()=>true){
  return chosen;
 }
 
+
+function blockGrayGrad(raw,w,h){
+ const g=new Float32Array(w*h),gx=new Float32Array(w*h),gy=new Float32Array(w*h);
+ for(let i=0;i<g.length;i++)g[i]=.299*raw[i*4]+.587*raw[i*4+1]+.114*raw[i*4+2];
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,a=i-w,b=i+w;gx[i]=g[a+1]+2*g[i+1]+g[b+1]-g[a-1]-2*g[i-1]-g[b-1];gy[i]=g[b-1]+2*g[b]+g[b+1]-g[a-1]-2*g[a]-g[a+1];}
+ return {w,h,gx,gy};
+}
+function blockEdgeModel(raw){const gr=blockGrayGrad(raw,48,48);return [[3,4,8,33],[37,4,8,33],[6,3,32,8],[6,34,32,9]].map(([a,b,w,h],k)=>{const src=k<2?gr.gx:gr.gy,vals=new Float32Array(w*h);let en=0,i=0;for(let y=b;y<b+h;y++)for(let x=a;x<a+w;x++){const v=src[y*48+x];vals[i++]=v;en+=v*v;}return {dx:a-24,dy:b-24,w,h,axis:k<2?'gx':'gy',vals,en};});}
+function blockEdgeScore(gr,model,x,y){
+ let a=-1,b=-1,c=-1,d=-1,n=0;for(const p of model){const x0=x+p.dx,y0=y+p.dy;if(x0<1||y0<1||x0+p.w>=gr.w||y0+p.h>=gr.h||p.en<1)continue;const src=gr[p.axis];let dot=0,en=0,k=0;for(let j=0;j<p.h;j++){let i=(y0+j)*gr.w+x0;for(let l=0;l<p.w;l++){const v=src[i++];dot+=v*p.vals[k++];en+=v*v;}}const v=en>1?dot/Math.sqrt(en*p.en):0;n++;if(v>a){d=c;c=b;b=a;a=v;}else if(v>b){d=c;c=b;b=v;}else if(v>c){d=c;c=v;}else if(v>d)d=v;}
+ return n>=3?(a+b+c)/3:n===2?(a+b)/2*.83:-1;
+}
+function edgeSearchLocal(gr,model,x,y,r=5){const X=Math.round(x/2),Y=Math.round(y/2);let best=-1,bx=X,by=Y;for(let j=Y-r;j<=Y+r;j++)for(let i=X-r;i<=X+r;i++){const v=blockEdgeScore(gr,model,i,j);if(v>best){best=v;bx=i;by=j;}}const sub=(l,m,r)=>{const d=l-2*m+r;return d<-.0001?Math.max(-.5,Math.min(.5,.5*(l-r)/d)):0;};return {x:Math.round(2*(bx+sub(blockEdgeScore(gr,model,bx-1,by),best,blockEdgeScore(gr,model,bx+1,by)))),y:Math.round(2*(by+sub(blockEdgeScore(gr,model,bx,by-1),best,blockEdgeScore(gr,model,bx,by+1)))),score:best};}
+async function findOverlayBlocks(gr,model,existing,alive=()=>true){
+ const candidates=[],w=gr.w,h=gr.h,minY=110,maxY=554;const scores=new Float32Array(w*h);
+ for(let y=minY;y<=maxY;y++){if(!alive())return [];for(let x=0;x<w;x++){const v=blockEdgeScore(gr,model,x,y);if(v>=.55)scores[y*w+x]=v;}if(y%24===0)await new Promise(r=>setTimeout(r,0));}
+ const occupied=p=>existing.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<45);
+ for(let k=0;k<70;k++){let best=.55,i0=-1;for(let i=minY*w;i<(maxY+1)*w;i++)if(scores[i]>best){best=scores[i];i0=i;}if(i0<0)break;const x=i0%w,y=Math.floor(i0/w);const p=edgeSearchLocal(gr,model,x*2,y*2,1);candidates.push({...p,type:'karakuri',active:true});for(let j=Math.max(minY,y-25);j<=Math.min(maxY,y+25);j++)for(let i=Math.max(0,x-25);i<=Math.min(w-1,x+25);i++)if((i-x)**2+(j-y)**2<=625)scores[j*w+i]=0;}
+ const near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<15;
+ const neighbor=(a,b)=>{const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);return (dx<=7&&dy>=81&&dy<=95)||(dy<=7&&dx>=81&&dx<=95);};
+ const base=existing.filter(p=>p.type==='karakuri'&&!p.candidate);const pool=[...base,...candidates.filter(p=>!occupied(p))];const confirmed=[...base],pending=[];
+ const seen=new Set();for(const p of pool){if(seen.has(p))continue;const group=[p];seen.add(p);for(let i=0;i<group.length;i++)for(const q of pool){if(!seen.has(q)&&neighbor(group[i],q)){seen.add(q);group.push(q);}}if(group.length<3||group.filter(q=>base.includes(q)||q.score>=.64).length<2)continue;for(const q of group){if(base.includes(q))continue;if(q.score>=.64){confirmed.push(q);pending.push(q);}else{const c={...q,active:false,candidate:true};confirmed.push(c);pending.push(c);}}}
+ const expected=[];for(const p of confirmed)for(const [dx,dy] of [[88,0],[-88,0],[0,88],[0,-88]]){const q={x:p.x+dx,y:p.y+dy};if(q.x<0||q.x>710||q.y<220||q.y>1108||occupied(q)||confirmed.some(b=>near(b,q))||expected.some(b=>near(b,q)))continue;expected.push(q);}
+ for(const q of expected){const supporters=confirmed.filter(p=>neighbor(p,q));if(supporters.length<3)continue;const p=edgeSearchLocal(gr,model,q.x,q.y,3);if(p.score>=.37&&!occupied(p)&&!pending.some(b=>Math.hypot(b.x-p.x,b.y-p.y)<45))pending.push({...p,type:'karakuri',active:false,candidate:true});}
+ return pending;
+}
+let blockEdgeCache=null,blockRefPromise=null;
+function getBlockModels(){
+ if(!blockRefPromise)blockRefPromise=Promise.all(partialBlockRefs.map(async ([type,encoded])=>{const im=new Image();im.src='data:image/webp;base64,'+encoded;await im.decode();const raw=partialCanvas(im,48,48).getContext('2d').getImageData(0,0,48,48).data;return {type,model:blockEdgeModel(raw)};})).catch(e=>{blockRefPromise=null;throw e;});
+ return blockRefPromise;
+}
+function getBlockEdgeSource(source){
+ if(blockEdgeCache?.source===source)return blockEdgeCache;
+ const c=partialCanvas(source,355,768);return blockEdgeCache={source,gr:blockGrayGrad(c.getContext('2d').getImageData(0,0,355,768).data,355,768)};
+}
+let blockSnapEnabled=true,blockOverlayVisible=true,blockOpacity=.55,blockZoomVisible=true,blockSnapUntil=0,blockSnapIndex=-1,blockSnapRequest=0,blockSnapRaf=0;
+function blockSnapFeedback(index,label){
+ blockSnapIndex=index;blockSnapUntil=performance.now()+380;document.getElementById('blockSnapStatus').textContent=label;
+ if(blockSnapRaf)cancelAnimationFrame(blockSnapRaf);
+ const frame=()=>{blockSnapRaf=0;if(!blockEditing)return;draw();if(performance.now()<blockSnapUntil)blockSnapRaf=requestAnimationFrame(frame);};frame();
+}
+function invalidateBlockSnap(){blockSnapRequest++;blockSnapUntil=0;blockSnapIndex=-1;document.getElementById('blockSnapStatus').textContent='';}
+async function snapSelectedBlock(force=false){
+ if(!blockEditing||(!force&&!blockSnapEnabled)||!img||document.getElementById('blockRead').disabled)return;
+ const b=blockItems[blockSelected];if(!b)return;
+ const index=blockSelected,source=img,x=b.x,y=b.y,type=b.type,id=++blockSnapRequest;
+ try{
+  const models=(await getBlockModels()).filter(m=>m.type===type);const gr=getBlockEdgeSource(source).gr;
+  if(id!==blockSnapRequest||source!==img||!blockEditing||blockItems[index]!==b||blockSelected!==index||b.x!==x||b.y!==y||b.type!==type||blockPointer!==null)return;
+  const occupied=p=>blockItems.some(q=>q!==b&&Math.hypot(p.x-q.x,p.y-q.y)<45);
+  let best=null;
+  for(const m of models){const p=edgeSearchLocal(gr,m.model,x,y,force?9:5);if(Math.hypot(p.x-x,p.y-y)<= (force?20:13)&&!occupied(p)&&(!best||p.score>best.score))best=p;}
+  let accepted=best&&best.score>=.62?{...best,label:'画像に吸着'}:null;
+  const proposals=[];
+  for(const q of blockItems){if(q===b||q.candidate||q.active===false)continue;for(const [dx,dy] of [[88,0],[-88,0],[0,88],[0,-88]]){const p={x:q.x+dx,y:q.y+dy};if(Math.hypot(p.x-x,p.y-y)>(force?20:13)||occupied(p))continue;proposals.push(p);}}
+  for(const p of proposals){const supporters=proposals.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<=4);const q={x:Math.round(supporters.reduce((a,v)=>a+v.x,0)/supporters.length),y:Math.round(supporters.reduce((a,v)=>a+v.y,0)/supporters.length)};
+   const local=models.map(m=>edgeSearchLocal(gr,m.model,q.x,q.y,1)).sort((a,b)=>b.score-a.score)[0];
+   if(!local||local.score< (supporters.length>=2?.37:.53)||Math.hypot(local.x-x,local.y-y)>(force?20:13)||occupied(local))continue;
+   if(!accepted||local.score>=accepted.score-.025)accepted={...local,label:'隣接ブロックに整列'};
+  }
+  if(!accepted){if(force)document.getElementById('blockSnapStatus').textContent='一致する位置を特定できません';return;}
+  blockPlace(accepted.x,accepted.y);blockSnapFeedback(index,accepted.label);
+ }catch(e){if(id===blockSnapRequest&&force)document.getElementById('blockSnapStatus').textContent='吸着できませんでした';console.warn(e);}
+}
+function drawBlockZoom(){
+ const z=document.getElementById('blockZoom'),b=blockItems[blockSelected];
+ z.hidden=!blockZoomVisible||!b||!blockEditing;if(z.hidden||!img)return;
+ const c=z.getContext('2d'),w=z.width,h=z.height,span=112,k=w/span,ox=b.x-span/2,oy=b.y-span/2;
+ c.clearRect(0,0,w,h);c.fillStyle='#0b0f16';c.fillRect(0,0,w,h);
+ c.save();c.scale(k,k);c.translate(-ox,-oy);c.drawImage(img,0,0,BASE_W,BASE_H);
+ if(blockOverlayVisible){const sprite=b.type==='karakuri'?karakuriImage:blockImage;if(sprite.complete&&sprite.naturalWidth){c.globalAlpha=blockOpacity;c.drawImage(sprite,b.x-BLOCK_FACE/2,b.y-42,BLOCK_FACE,84);c.globalAlpha=1;}}
+ c.lineWidth=.65;c.strokeStyle='#ffcf79';c.strokeRect(b.x-BLOCK_FACE/2,b.y-42,BLOCK_FACE,84);c.beginPath();c.moveTo(b.x-5,b.y);c.lineTo(b.x+5,b.y);c.moveTo(b.x,b.y-5);c.lineTo(b.x,b.y+5);c.stroke();c.restore();
+}
+
 async function recognizeBlocks(){
  if(!img||!blockEditing)return;
  const token=++blockScanToken,source=img,button=document.getElementById('blockRead');
@@ -521,16 +623,18 @@ async function recognizeBlocks(){
   const alive=()=>token===blockScanToken&&source===img&&blockEditing;
   if(!alive())return;
   const found=await detectPartialBlocks(source,alive);
+  if(!alive())return;
+  try{const models=await getBlockModels();const k=models.find(m=>m.type==='karakuri');if(k&&alive()){const more=await findOverlayBlocks(getBlockEdgeSource(source).gr,k.model,found,alive);if(alive())found.push(...more);}}catch(e){console.warn('Outline supplement failed; original detector retained',e);}
   if(token!==blockScanToken||source!==img||!blockEditing)return;
   let added=0;for(const b of found){if(blockItems.some(p=>Math.hypot(p.x-b.x,p.y-b.y)<45))continue;blockItems.push(b);added++;}
   blockSelected=-1;blockAdding=false;syncBlocks();draw();
-  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+'｜部分照合 JS r3。黄色の候補は選択して個別ON。';
- }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='部分照合 JS r3 エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
+  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+'｜部分・輪郭照合 r5。黄色の候補は選択して確定。';
+ }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='部分・輪郭照合 r5 エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
  finally{if(token===blockScanToken){button.disabled=false;button.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;document.getElementById('blockDelete').disabled=blockSelected<0;document.getElementById('blockIndividual').disabled=blockSelected<0;}}
 }
 document.getElementById('blockRead').onclick=recognizeBlocks;
 
-function resetBlocks(){for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
+function resetBlocks(){blockEdgeCache=null;for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
 
 function blockTrace(x,y,ax,ay,n,maxLen,wall,boxes){
  const eps=1e-7, tie=1e-6, points=[{x,y}]; let dx=ax-x,dy=ay-y,d=Math.hypot(dx,dy);
