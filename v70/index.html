@@ -279,16 +279,24 @@ function drawBlocks(){
  });ctx.restore();
 }
 function blockPlace(x,y){const b=blockItems[blockSelected];if(!b)return;b.x=Math.max(0,Math.min(BASE_W,x));b.y=Math.max(WALL.T-42,Math.min(WALL.B+42,y));}
-let blockAdding=false;
+let blockAdding=false,blockDragOffset={x:0,y:0};
 function blockDown(e,p){
  if(!blockEditing)return false;
  if(blockPointer!==null)return true;
- if(blockAdding){blockItems.push({x:p.x,y:p.y-getTouchOffsetY()});blockSelected=blockItems.length-1;blockAdding=false;}
- else{let best=-1,dist=Infinity;blockItems.forEach((b,i)=>{let d=Math.hypot(b.x-p.x,b.y-p.y);if(d<dist&&d<65){best=i;dist=d;}});if(best>=0)blockSelected=best;}
- if(blockSelected<0)return true;
- blockPointer=e.pointerId;cv.setPointerCapture?.(e.pointerId);blockPlace(p.x,p.y-getTouchOffsetY());syncBlocks();draw();return true;
+ if(blockAdding){
+  blockItems.push({x:p.x,y:p.y-getTouchOffsetY()});blockSelected=blockItems.length-1;blockAdding=false;
+  blockDragOffset={x:0,y:-getTouchOffsetY()};blockPlace(p.x+blockDragOffset.x,p.y+blockDragOffset.y);
+ }else{
+  let best=-1,dist=Infinity;blockItems.forEach((b,i)=>{let d=Math.hypot(b.x-p.x,b.y-p.y);if(d<dist&&d<65){best=i;dist=d;}});
+  if(best>=0)blockSelected=best;
+  if(blockSelected<0)return true;
+  const selected=blockItems[blockSelected];
+  // Selecting a placed block must never move it. Drag from the image or anywhere below it.
+  blockDragOffset={x:selected.x-p.x,y:selected.y-p.y};
+ }
+ blockPointer=e.pointerId;cv.setPointerCapture?.(e.pointerId);syncBlocks();draw();return true;
 }
-function blockMove(e,p){if(!blockEditing)return false;if(blockPointer===e.pointerId){blockPlace(p.x,p.y-getTouchOffsetY());draw();}return true;}
+function blockMove(e,p){if(!blockEditing)return false;if(blockPointer===e.pointerId){blockPlace(p.x+blockDragOffset.x,p.y+blockDragOffset.y);draw();}return true;}
 function blockFinish(){blockEditing=false;blockAdding=false;blockPointer=null;syncBlocks();draw();}
 blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;syncBlocks();draw();};
 document.getElementById('blockAdd').onclick=()=>{blockAdding=true;blockSelected=-1;syncBlocks();document.getElementById('blockInfo').textContent='追加する位置の少し下をタップ・ドラッグ';};
@@ -982,7 +990,7 @@ saveBtn.addEventListener('click',async()=>{
    const d=window.rankV40Diagnostics;
    const affectedRanks=Object.fromEntries(selected.filter(k=>k!=='success').map(k=>[k,rankChecks[k].filter(c=>c.checked).map(c=>c.value)]));const payload={schemaVersion:2,appVersion:'v70',affectedRanks,exportedAt:new Date().toISOString(),labels:selected,source:{filename:diagnosticSourceFile.name,mime:diagnosticSourceFile.type,bytes:diagnosticSourceFile.size,width:img?.naturalWidth,height:img?.naturalHeight},baseCanvas:{width:BASE_W,height:BASE_H},ocrRaw:diagnosticRawOCR,diagnostics:d,finalCharacters:characters.map(c=>({label:c.label,x:c.x,y:c.y,score:c.score,source:c.source,box:c.box}))};
    const json=JSON.stringify(payload,(k,v)=>typeof v==='number'&&!Number.isFinite(v)?null:v,2);
-   const summary='反射線ガイド v69 検証データ\\n判定: '+selected.map(k=>Object.fromEntries(labels)[k]).join('、')+'\\n認識: '+(d.final||[]).join('、')+'\\n画像: '+diagnosticSourceFile.name+'\\n';
+   const summary='lyvex v70 検証データ\\n判定: '+selected.map(k=>Object.fromEntries(labels)[k]).join('、')+'\\n認識: '+(d.final||[]).join('、')+'\\n画像: '+diagnosticSourceFile.name+'\\n';
    const bytes=new Uint8Array(await diagnosticSourceFile.arrayBuffer());
    const zip=buildDiagnosticZip([[diagnosticSourceFile.name||'screenshot.png',bytes],['diagnostic.json',new TextEncoder().encode(json)],['result.txt',new TextEncoder().encode(summary)]]);
    const url=URL.createObjectURL(new Blob([zip],{type:'application/zip'}));
