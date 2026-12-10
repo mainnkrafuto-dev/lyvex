@@ -163,55 +163,73 @@ html.ios-standalone header { top: 0 !important; }
   }
 }
 /* v70 r7: compact block editing workspace; leave guide geometry untouched. */
-#blockPanel[hidden],#blockSelection[hidden],#blockAlign[hidden],#blockZoom[hidden]{display:none!important}
-#dock.block-workspace>.controls{display:none!important}
-#blockPanel{margin-top:6px;padding:8px;background:#141922;border:1px solid #354154;border-radius:10px;display:grid;gap:7px;min-width:0}
-#blockPanel .block-row{display:grid;gap:5px;min-width:0;align-items:stretch}
-#blockPanel button{min-width:0;min-height:35px;padding:6px 4px;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#blockPanel button:disabled{opacity:.42;cursor:default}
-#blockPanel .block-head{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-#blockPanel .block-add-row{grid-template-columns:repeat(2,minmax(0,1.15fr)) minmax(0,1fr)}
-#blockEdit.primary,#blockEnable.primary,#blockDone.primary{background:#155f98;border-color:#3aa8ef}
-#blockRead{background:#253448;border-color:#455971}
-#blockRead[aria-busy=true]{opacity:.8}
-#blockRead[aria-busy=true]::before{content:"";height:11px;width:11px;border:2px solid #a8c5f94f;border-top-color:#a8d8ff;border-radius:50%;margin-right:5px;animation:rankRotate .8s linear infinite}
-#blockInfo{font-size:10px;line-height:1.45;overflow-wrap:anywhere;color:#b8c8d8;min-width:0}
-#blockSelection{display:grid;gap:6px;border-top:1px solid #303948;padding-top:7px;min-width:0}
-.block-selection-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-#blockSelectionLabel{color:#ffcf79;font-size:11px;font-weight:700;white-space:nowrap}
-#blockSnapStatus{font-size:11px;font-weight:600;color:#70e0ba;min-width:0;overflow-wrap:anywhere;text-align:right}
-#blockPanel .block-selection-row{grid-template-columns:repeat(3,minmax(0,1fr))}
-#blockDelete{color:#ffc0ba;border-color:#654149}
-#blockDetails{min-width:0;border:1px solid #303948;border-radius:8px;background:#10151d;overflow:hidden}
-#blockDetails summary{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:8px 9px;min-height:33px;font-size:11px;font-weight:600;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent;user-select:none}
-#blockDetails summary::-webkit-details-marker{display:none}
-.block-chevron{width:8px;height:8px;border-right:1.5px solid #a7b5c6;border-bottom:1.5px solid #a7b5c6;transform:rotate(45deg) translateY(-2px);transition:transform .18s ease}
-#blockDetails[open] .block-chevron{transform:rotate(225deg) translateY(-2px)}
-.block-detail-inner{display:grid;gap:6px;padding:0 7px 7px;min-width:0}
-#blockPanel .block-nudge{grid-template-columns:repeat(4,minmax(0,1fr))}
-#blockPanel .block-nudge button{font-size:19px;min-height:35px;user-select:none;-webkit-user-select:none}
-#blockPanel .block-align-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
-#blockPanel .block-overlay-row{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center}
-.block-overlay-row label{font-size:10px;display:flex;gap:6px;align-items:center;color:#b8c8d8;white-space:nowrap;min-width:0}
-.block-overlay-row input{width:100%;min-width:0;accent-color:#4db9ff}
-#blockPanel .block-preview-row{display:flex;gap:8px;align-items:center;min-width:0}
-#blockZoom{width:min(37vw,144px);height:auto;flex:none;background:#10151e;border:1px solid #465264;border-radius:6px;box-shadow:none;touch-action:pan-y}
-.block-preview-text{min-width:0;display:flex;flex-direction:column;gap:4px;font-size:10px;color:#aab6c6;overflow-wrap:anywhere}
-#blockHelp{font-size:10px;line-height:1.45;color:#9ca9ba}
-@media(prefers-reduced-motion:reduce){.block-chevron{transition:none}}
-@media(max-width:360px){#blockPanel{padding:6px;gap:5px}#blockPanel button{font-size:10px;padding-inline:2px}}
+/* r8: dedicated controller. The canvas and its coordinate transform never move. */
+#blockPanel[hidden],#blockInspector[hidden]{display:none!important}
+#dock.block-workspace>.toolbar,#dock.block-workspace>.controls{display:none!important}
+#dock:not(.block-workspace)>.toolbar{animation:blockReturn .2s ease-out}
+#blockPanel{position:relative;display:grid;gap:7px;padding:8px;background:linear-gradient(145deg,#1a2431,#121923 72%);border:1px solid #3c4a5d;border-radius:12px;min-width:0;animation:blockEnter .25s cubic-bezier(.2,.8,.25,1) both}
+@keyframes blockEnter{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes blockReturn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+#blockPanel.deleting{border-color:#b46770;background:linear-gradient(145deg,#30232e,#171922 72%)}
+#blockPanel button{min-width:0;min-height:32px;padding:4px;touch-action:manipulation;white-space:nowrap;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#blockPanel button:disabled{opacity:.35;cursor:default}
+.block-bar,.block-footer,.block-tools{display:flex;align-items:center;gap:6px;min-width:0}
+.block-bar{justify-content:space-between}
+.block-title{font-size:12px;font-weight:800;letter-spacing:.03em;white-space:nowrap}
+.block-bar button{flex:none}
+#blockSnapToggle[aria-pressed=true]{background:#20463c;border-color:#4c927d;color:#a9ebd4}
+#blockEnable[aria-pressed=true]{background:#203e54;border-color:#537b9b;color:#c4e7ff}
+#blockDone{width:32px;font-size:23px;line-height:1;background:#293442}
+.block-controller{display:grid;grid-template-columns:minmax(64px,.85fr) minmax(0,1.6fr) minmax(86px,1.05fr);gap:7px;align-items:center;min-width:0}
+#blockRead{height:90px;flex-direction:column;gap:7px;background:linear-gradient(160deg,#2d5576,#1d354d);border-color:#638bad;font-size:12px;font-weight:800}
+#blockRead svg{width:24px;height:24px;stroke:#deefff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#blockRead[aria-busy=true] svg{display:none}
+#blockRead[aria-busy=true]::before{content:"";width:22px;height:22px;border:3px solid #a8c5f94f;border-top-color:#a8d8ff;border-radius:50%;animation:rankRotate .8s linear infinite}
+.block-palette{display:flex;gap:5px;overflow-x:auto;min-width:0;touch-action:pan-x;scrollbar-width:thin;scrollbar-color:#53667d transparent;padding:1px 0 3px}
+#blockPanel .block-tile{flex:0 0 max(49px,calc((100% - 5px)/2));height:85px;flex-direction:column;gap:3px;background:#243140;border-color:#49596c;font-size:10px;padding:3px 1px}
+.block-tile img{width:34px;height:34px;object-fit:contain;border-radius:3px}
+.block-tile strong{font-size:15px;line-height:1;color:#b6dbf6}
+.block-dpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,29px);gap:2px;align-items:stretch}
+#blockPanel .block-dpad button{min-height:0;padding:0;font-size:15px;border-radius:6px;background:#293646;border-color:#4a5a6c}
+#blockUp{grid-area:1/2}#blockLeft{grid-area:2/1}#blockRight{grid-area:2/3}#blockDown{grid-area:3/2}
+.block-dpad-center{grid-area:2/2;align-self:center;text-align:center;color:#aab8c9;font-size:10px}
+.block-tools{padding-top:6px;border-top:1px solid #344252}
+.block-tools button{flex:1}
+#blockDelete{color:#ffc0ba;border-color:#75505b}
+#blockDelete[aria-pressed=true]{background:#853e48;border-color:#e196a0;color:#fff}
+#blockUndo{flex:0 0 39px;font-size:18px}
+.block-footer{justify-content:space-between;align-items:flex-start;min-height:24px}
+#blockInfo{font-size:10px;color:#b8c8d8;line-height:1.4;overflow-wrap:anywhere;min-width:0}
+#blockHelp{font-size:10px;color:#a8bbcc;line-height:1.4;text-align:right;flex:0 0 auto}
+#blockInspector{position:absolute;z-index:3;top:14px;left:50%;transform:translateX(-50%);width:min(calc(100% - 18px),690px);height:clamp(69px,20vw,112px);display:flex;align-items:center;gap:7px;padding:5px;background:#17212deF;border:1px solid #465970;border-radius:13px;overflow:hidden;pointer-events:none;animation:blockInspectorIn .18s ease-out}
+@keyframes blockInspectorIn{from{opacity:0}to{opacity:1}}
+.block-preview-pair{display:flex;align-items:center;gap:4px;height:100%;flex:none}
+.block-preview-pair figure{position:relative;margin:0;height:100%;aspect-ratio:1;overflow:hidden;border-radius:6px;border:1px solid #5b6e82;background:#0e141c}
+.block-preview-pair canvas{width:100%;height:100%;box-shadow:none}
+.block-preview-pair figcaption{position:absolute;top:2px;left:3px;padding:2px 3px;background:#101721d9;border-radius:3px;font-size:8px;line-height:1;color:#e3edf8}
+.block-inspector-copy{min-width:0;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.block-inspector-copy small{font-size:9px;letter-spacing:.06em;color:#95a9be}
+#blockSelectionLabel{font-size:12px;color:#e6eff8;font-weight:700;overflow-wrap:anywhere}
+#blockSnapStatus{font-size:10px;color:#70e0ba;overflow-wrap:anywhere}
+#rankProgress.block-inspecting{visibility:hidden;pointer-events:none}
+@media(max-width:360px){#blockPanel{padding:6px;gap:5px}.block-controller{gap:4px;grid-template-columns:minmax(57px,.8fr) minmax(0,1.5fr) minmax(79px,1fr)}#blockPanel button{font-size:10px}.block-title{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#blockPanel,#blockInspector,#dock:not(.block-workspace)>.toolbar{animation:none}}
 </style>
 </head>
 <body>
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 ブロックUI r7</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 ブロックコントローラー r8</span></div>
 </header>
 
 <div id="wrap">
   <canvas id="cv"></canvas>
   <div id="rankProgress" class="rank-progress" aria-live="polite"></div>
+  <div id="blockInspector" hidden>
+    <div class="block-preview-pair"><figure><canvas id="blockRawZoom" width="224" height="224"></canvas><figcaption>元画像</figcaption></figure><figure><canvas id="blockZoom" width="224" height="224"></canvas><figcaption>補正</figcaption></figure></div>
+    <div class="block-inspector-copy"><small>ALIGNMENT</small><span id="blockSelectionLabel"></span><strong id="blockSnapStatus" aria-live="polite"></strong></div>
+  </div>
   <div id="dock">
     <div class="toolbar">
       <label class="btn">📷 読込<input id="file" type="file" accept="image/*"></label>
@@ -224,23 +242,14 @@ html.ios-standalone header { top: 0 !important; }
       <button id="blockEdit">ブロック</button>
     </div>
     <div id="blockPanel" hidden>
-      <div class="block-row block-head"><button id="blockRead" aria-busy="false">ブロック読み込み</button><button id="blockDone" class="primary">完了</button></div>
-      <div class="block-row block-add-row"><button id="blockAdd">＋ 通常</button><button id="blockAddK">＋ からくり</button><button id="blockEnable">判定 ON</button></div>
-      <div id="blockInfo" role="status"></div>
-      <div id="blockSelection" hidden>
-        <div class="block-selection-header"><span id="blockSelectionLabel"></span><strong id="blockSnapStatus" aria-live="polite"></strong></div>
-        <div class="block-row block-selection-row"><button id="blockType">通常</button><button id="blockIndividual">個別 ON</button><button id="blockDelete">削除</button></div>
-        <details id="blockDetails">
-          <summary>微調整・表示設定<span class="block-chevron" aria-hidden="true"></span></summary>
-          <div class="block-detail-inner" id="blockAlign">
-            <div class="block-row block-nudge"><button id="blockLeft" aria-label="左へ1px">←</button><button id="blockUp" aria-label="上へ1px">↑</button><button id="blockDown" aria-label="下へ1px">↓</button><button id="blockRight" aria-label="右へ1px">→</button></div>
-            <div class="block-row block-align-actions"><button id="blockSnapToggle">吸着 ON</button><button id="blockSnapNow">位置合わせ</button><button id="blockZoomToggle">拡大 ON</button></div>
-            <div class="block-row block-overlay-row"><button id="blockOverlayToggle">画像 ON</button><label>透明度 <input id="blockOpacity" type="range" min="15" max="85" step="5" value="55"></label></div>
-            <div class="block-preview-row"><canvas id="blockZoom" width="224" height="224" hidden></canvas><div class="block-preview-text">位置合わせプレビュー<span>画像OFFで元の模様を確認</span></div></div>
-          </div>
-        </details>
+      <div class="block-bar"><span class="block-title">ブロック編集</span><div class="block-bar"><button id="blockSnapToggle" aria-pressed="true">吸着 ON</button><button id="blockDone" aria-label="ブロック編集を閉じる">×</button></div></div>
+      <div class="block-controller">
+        <button id="blockRead" aria-busy="false"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 10V4h6m8 0h6v6m0 8v6h-6m-8 0H4v-6M8 14h12"/></svg><span id="blockReadLabel">読み込み</span></button>
+        <div class="block-palette" id="blockPalette" aria-label="ブロック追加"></div>
+        <div class="block-dpad"><button id="blockUp" aria-label="上へ1px">▲</button><button id="blockLeft" aria-label="左へ1px">◀</button><span class="block-dpad-center">1px</span><button id="blockRight" aria-label="右へ1px">▶</button><button id="blockDown" aria-label="下へ1px">▼</button></div>
       </div>
-      <div id="blockHelp">タップで選択・ドラッグで位置調整</div>
+      <div class="block-tools"><button id="blockEnable" aria-pressed="true">判定 ON</button><button id="blockDelete" aria-pressed="false">削除モード</button><button id="blockUndo" aria-label="直前の削除を取り消す">↶</button></div>
+      <div class="block-footer"><div id="blockInfo" role="status"></div><div id="blockHelp"></div></div>
     </div>
     <div class="controls">
       <div class="control control-full">
@@ -308,35 +317,33 @@ karakuriImage.src='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBw
 const blockPanel=document.getElementById('blockPanel'),blockEdit=document.getElementById('blockEdit'),blockEnable=document.getElementById('blockEnable');
 function blockBoxes(){return blockEnabled?blockItems.filter(b=>b.active!==false).map(b=>({l:b.x-BLOCK_HALF_X,r:b.x+BLOCK_HALF_X,t:b.y-BLOCK_HALF_Y,b:b.y+BLOCK_HALF_Y})):[];}
 function blockActive(){return blockEnabled&&blockItems.some(b=>b.active!==false);}
+let blockDeleteMode=false,blockDeleted=[];
+const blockKinds=[{type:'normal',label:'通常',id:'blockAdd',sprite:blockImage},{type:'karakuri',label:'からくり',id:'blockAddK',sprite:karakuriImage}];
+function initBlockPalette(){const p=document.getElementById('blockPalette');for(const kind of blockKinds){const btn=document.createElement('button');btn.id=kind.id;btn.className='block-tile';const image=document.createElement('img');image.src=kind.sprite.src;image.alt='';const label=document.createElement('span');label.textContent=kind.label;const plus=document.createElement('strong');plus.textContent='＋';btn.append(image,label,plus);btn.onclick=()=>addManualBlock(kind.type);p.append(btn);}}
+function setBlockReadBusy(busy){const button=document.getElementById('blockRead');button.disabled=busy;button.setAttribute('aria-busy',String(busy));document.getElementById('blockReadLabel').textContent=busy?'認識中…':'読み込み';}
 function syncBlocks(){
- blockPanel.hidden=!blockEditing;
- document.getElementById('dock').classList.toggle('block-workspace',blockEditing);
- blockEdit.setAttribute('aria-expanded',String(blockEditing));
- blockEdit.classList.toggle('primary',blockEditing);
+ const dock=document.getElementById('dock'),sel=blockItems[blockSelected],busy=document.getElementById('blockRead').disabled;
+ blockPanel.hidden=!blockEditing;dock.classList.toggle('block-workspace',blockEditing);blockPanel.classList.toggle('deleting',blockDeleteMode);
+ blockEdit.setAttribute('aria-expanded',String(blockEditing));blockEdit.classList.toggle('primary',blockEditing);
  blockEdit.textContent=blockItems.length?'ブロック '+blockItems.length+(blockEnabled?'':' OFF'):'ブロック';
- blockEnable.textContent='判定 '+(blockEnabled?'ON':'OFF');
- blockEnable.classList.toggle('primary',blockEnabled);
- const sel=blockItems[blockSelected];
- document.getElementById('blockInfo').textContent='通常 '+blockItems.filter(b=>b.type!=='karakuri'&&!b.candidate).length+'個・からくり '+blockItems.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個'+(blockItems.some(b=>b.candidate)?'・確認候補 '+blockItems.filter(b=>b.candidate).length+'個':'');
- document.getElementById('blockSelection').hidden=!sel;
- document.getElementById('blockAlign').hidden=!sel;
- const details=document.getElementById('blockDetails');if(!sel||!blockEditing)details.open=false;
- document.getElementById('blockZoom').hidden=!sel||!blockZoomVisible||!details.open;
- document.getElementById('blockSnapToggle').textContent='吸着 '+(blockSnapEnabled?'ON':'OFF');
- document.getElementById('blockOverlayToggle').textContent='画像 '+(blockOverlayVisible?'ON':'OFF');
- document.getElementById('blockZoomToggle').textContent='拡大 '+(blockZoomVisible?'ON':'OFF');
- document.getElementById('blockSelectionLabel').textContent=sel?'選択中 '+(blockSelected+1)+' / '+blockItems.length:'';
- document.getElementById('blockDelete').disabled=!sel;
- document.getElementById('blockType').textContent=sel?.type==='karakuri'?'からくり':'通常';
- document.getElementById('blockIndividual').textContent=sel?.candidate?'確定する':'個別 '+(sel?.active===false?'OFF':'ON');
- document.getElementById('blockIndividual').disabled=!sel;
- document.getElementById('blockHelp').textContent=sel?'ドラッグで移動・タップで切替':'タップで選択・ドラッグで位置調整';
+ blockEnable.textContent='判定 '+(blockEnabled?'ON':'OFF');blockEnable.setAttribute('aria-pressed',String(blockEnabled));
+ document.getElementById('blockInfo').textContent=blockKinds.map(k=>k.label+' '+blockItems.filter(b=>b.type===k.type&&!b.candidate).length).join('・')+(blockItems.some(b=>b.candidate)?'｜候補 '+blockItems.filter(b=>b.candidate).length:'');
+ const inspecting=blockEditing&&!!sel&&!blockDeleteMode;
+ document.getElementById('blockInspector').hidden=!inspecting;document.getElementById('rankProgress').classList.toggle('block-inspecting',inspecting);
+ document.getElementById('blockSelectionLabel').textContent=sel?(blockKinds.find(k=>k.type===sel.type)?.label||'ブロック')+' '+(blockSelected+1)+' / '+blockItems.length:'';
+ const snap=document.getElementById('blockSnapToggle');snap.textContent='吸着 '+(blockSnapEnabled?'ON':'OFF');snap.setAttribute('aria-pressed',String(blockSnapEnabled));snap.disabled=busy;
+ const del=document.getElementById('blockDelete');del.textContent=blockDeleteMode?'削除中':'削除モード';del.setAttribute('aria-pressed',String(blockDeleteMode));del.disabled=busy;
+ document.getElementById('blockUndo').disabled=busy||!blockDeleted.length;
+ for(const k of blockKinds)document.getElementById(k.id).disabled=busy;
+ for(const id of ['blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=busy||!sel||blockDeleteMode;
+ document.getElementById('blockHelp').textContent=blockDeleteMode?'タップで削除':busy?'認識中':blockItems.some(b=>b.candidate)?'黄色をタップで確定':'タップ・ドラッグで編集';
 }
 function drawBlocks(){
  if(!blockEditing)return;
  ctx.save();
  const paint=(b,i)=>{
-  const selected=i===blockSelected,x=b.x-BLOCK_FACE/2,y=b.y-42;
+  const selected=i===blockSelected&&!blockDeleteMode,x=b.x-BLOCK_FACE/2,y=b.y-42;
+  ctx.globalAlpha=1;ctx.fillStyle=blockDeleteMode?'rgba(245,104,122,.25)':b.candidate?'rgba(255,194,94,.20)':b.type==='karakuri'?'rgba(245,141,132,.16)':'rgba(88,202,247,.18)';ctx.fillRect(x,y,BLOCK_FACE,84);
   // Unselected detections remain outlines; only the editable sprite is overlaid.
   if(selected&&blockOverlayVisible){
    ctx.globalAlpha=blockOpacity;
@@ -345,15 +352,16 @@ function drawBlocks(){
    else{ctx.fillStyle='#657184';ctx.fillRect(x,y,BLOCK_FACE,84);ctx.strokeStyle='#d0d7e2';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+BLOCK_FACE,y+84);ctx.moveTo(x+BLOCK_FACE,y);ctx.lineTo(x,y+84);ctx.stroke();}
   }
   const flash=selected&&i===blockSnapIndex&&performance.now()<blockSnapUntil;
-  ctx.globalAlpha=selected?1:.75;ctx.lineWidth=flash?5:selected?3:2;
+  ctx.globalAlpha=1;ctx.lineWidth=flash?5:selected?4:3;
   if(flash){ctx.shadowColor='#70e0ba';ctx.shadowBlur=12;}
-  ctx.strokeStyle=flash?'#70e0ba':selected||b.candidate?'#ffcf79':b.active===false?'#8b9099':b.type==='karakuri'?'#f2a18f':'#79d6ff';
+  ctx.strokeStyle=blockDeleteMode?'#ff9ca9':flash?'#70e0ba':selected||b.candidate?'#ffcf79':b.active===false?'#8b9099':b.type==='karakuri'?'#f2a18f':'#79d6ff';
   if(b.candidate||b.active===false)ctx.setLineDash([6,4]);
   ctx.strokeRect(x,y,BLOCK_FACE,84);ctx.setLineDash([]);ctx.shadowBlur=0;
   if(selected){
    ctx.beginPath();ctx.moveTo(b.x-7,b.y);ctx.lineTo(b.x+7,b.y);ctx.moveTo(b.x,b.y-7);ctx.lineTo(b.x,b.y+7);ctx.stroke();
   }
-  if(b.candidate){ctx.font='bold 15px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText('確認候補',b.x,b.y+5);}
+  if(blockDeleteMode){ctx.fillStyle='#ad4355';ctx.beginPath();ctx.arc(x+BLOCK_FACE-11,y+11,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+BLOCK_FACE-16,y+6);ctx.lineTo(x+BLOCK_FACE-6,y+16);ctx.moveTo(x+BLOCK_FACE-6,y+6);ctx.lineTo(x+BLOCK_FACE-16,y+16);ctx.stroke();}
+  else if(b.candidate){ctx.font='bold 15px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText('確認候補',b.x,b.y+5);}
  };
  blockItems.forEach((b,i)=>{if(i!==blockSelected)paint(b,i);});
  if(blockItems[blockSelected])paint(blockItems[blockSelected],blockSelected);
@@ -462,23 +470,29 @@ function blockMove(e,p){
  const g=blockGesture;if(blockPointer!==e.pointerId||!g)return true;
  const dx=p.x-g.start.x,dy=p.y-g.start.y,threshold=4*BASE_W/Math.max(1,cv.getBoundingClientRect().width);
  if(!g.moved&&Math.hypot(dx,dy)<threshold)return true;
+ if(blockDeleteMode){g.moved=true;return true;}
  if(!g.moved){
   g.moved=true;
   if(g.index<0&&g.hit>=0){blockSelected=g.hit;g.index=g.hit;g.x=blockItems[g.hit].x;g.y=blockItems[g.hit].y;syncBlocks();}
  }
+ if(blockDeleteMode)return true;
  if(g.index>=0&&blockItems[g.index]){blockSelected=g.index;const old=g.latch;const p=liveBlockTarget(g,blockItems[g.index],g.x+dx,g.y+dy,performance.now());blockPlace(p.x,p.y);if(g.latch&&(!old||g.latch.kind!==old.kind)){blockSnapFeedback(g.index,p.label);}else if(!g.latch&&old){invalidateBlockSnap();draw();}else draw();}
  return true;
 }
 function blockUp(e){
  if(blockPointer!==e?.pointerId)return;
  const g=blockGesture;
- if(g&&!g.moved&&e.type==='pointerup'&&g.hit>=0){blockSelected=g.hit;syncBlocks();}
+ if(g&&!g.moved&&e.type==='pointerup'&&g.hit>=0){
+  if(blockDeleteMode){removeBlockAt(g.hit);}
+  else{blockSelected=g.hit;const b=blockItems[g.hit];if(b?.candidate){b.candidate=false;b.active=true;blockSnapFeedback(g.hit,'認識確定');}syncBlocks();}
+ }
  blockPointer=null;blockGesture=null;draw();
- if(g?.moved&&e.type==='pointerup'&&g.index>=0&&!g.latch)snapSelectedBlock();
+ if(!blockDeleteMode&&g?.moved&&e.type==='pointerup'&&g.index>=0)finishBlockPrecision(g.latch);
 }
 function cancelBlockGesture(){blockPointer=null;blockGesture=null;invalidateBlockSnap();}
 function addManualBlock(type){
  if(!blockEditing||document.getElementById('blockRead').disabled)return;
+ blockDeleteMode=false;
  const cx=(WALL.L+WALL.R)/2,cy=(WALL.T+WALL.B)/2;
  let best={x:cx,y:cy},dist=Infinity;
  for(let y=WALL.T+45;y<=WALL.B-45;y+=42)for(let x=WALL.L+45;x<=WALL.R-45;x+=42){
@@ -488,23 +502,17 @@ function addManualBlock(type){
  if(!blockItems.some(b=>Math.abs(b.x-cx)<82&&Math.abs(b.y-cy)<82))best={x:cx,y:cy};
  blockItems.push({...best,type,active:true});blockSelected=blockItems.length-1;blockAdding=false;cancelBlockGesture();syncBlocks();draw();
 }
-function blockFinish(){blockScanToken++;const read=document.getElementById('blockRead');read.disabled=false;read.setAttribute('aria-busy','false');read.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockEditing=false;blockAdding=false;cancelBlockGesture();blockSelected=-1;syncBlocks();draw();}
-blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;blockSelected=-1;cancelBlockGesture();warmBlockSnap();syncBlocks();draw();};
-document.getElementById('blockAdd').onclick=()=>addManualBlock('normal');
-document.getElementById('blockAddK').onclick=()=>addManualBlock('karakuri');
-document.getElementById('blockDelete').onclick=()=>{if(blockSelected>=0)blockItems.splice(blockSelected,1);blockSelected=-1;cancelBlockGesture();syncBlocks();draw();};
+function removeBlockAt(i){if(i<0||i>=blockItems.length)return;blockDeleted.push({item:blockItems[i],index:i});blockItems.splice(i,1);blockSelected=-1;invalidateBlockSnap();syncBlocks();}
+function undoBlockDelete(){if(!blockDeleted.length)return;const d=blockDeleted[blockDeleted.length-1];if(blockItems.some(b=>Math.hypot(b.x-d.item.x,b.y-d.item.y)<45)){document.getElementById('blockHelp').textContent='同じ位置にブロックがあります';return;}blockDeleted.pop();blockItems.splice(Math.min(d.index,blockItems.length),0,d.item);blockSelected=-1;syncBlocks();draw();}
+function blockFinish(){blockScanToken++;setBlockReadBusy(false);blockEditing=false;blockDeleteMode=false;blockAdding=false;cancelBlockGesture();blockSelected=-1;syncBlocks();draw();}
+blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;blockDeleteMode=false;blockSelected=-1;cancelBlockGesture();warmBlockSnap();syncBlocks();draw();};
+initBlockPalette();
+document.getElementById('blockDelete').onclick=()=>{blockDeleteMode=!blockDeleteMode;blockSelected=-1;cancelBlockGesture();syncBlocks();draw();};
+document.getElementById('blockUndo').onclick=undoBlockDelete;
 blockEnable.onclick=()=>{blockEnabled=!blockEnabled;syncBlocks();draw();};
 document.getElementById('blockDone').onclick=blockFinish;
-document.getElementById('blockType').onclick=()=>{const b=blockItems[blockSelected];if(b){invalidateBlockSnap();b.type=b.type==='karakuri'?'normal':'karakuri';syncBlocks();draw();}};
-document.getElementById('blockIndividual').onclick=()=>{const b=blockItems[blockSelected];if(b){b.active=b.active===false;if(b.active)b.candidate=false;syncBlocks();draw();}};
-for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]])document.getElementById(id).onclick=()=>{const b=blockItems[blockSelected];if(b){invalidateBlockSnap();blockPlace(b.x+dx,b.y+dy);draw();}};
-
+for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]])document.getElementById(id).onclick=()=>{const b=blockItems[blockSelected];if(b&&!blockDeleteMode){invalidateBlockSnap();blockPlace(b.x+dx,b.y+dy);draw();}};
 document.getElementById('blockSnapToggle').onclick=()=>{blockSnapEnabled=!blockSnapEnabled;invalidateBlockSnap();syncBlocks();draw();};
-document.getElementById('blockSnapNow').onclick=()=>snapSelectedBlock(true);
-document.getElementById('blockZoomToggle').onclick=()=>{blockZoomVisible=!blockZoomVisible;syncBlocks();draw();};
-document.getElementById('blockOverlayToggle').onclick=()=>{blockOverlayVisible=!blockOverlayVisible;syncBlocks();draw();};
-document.getElementById('blockOpacity').oninput=e=>{blockOpacity=Number(e.target.value)/100;draw();};
-document.getElementById('blockDetails').addEventListener('toggle',()=>{if(blockEditing)drawBlockZoom();});
 /* Template recognition. Work from the original screenshot, never from drawn guides.
    Upper face patches tolerate bottom HUD/laser occlusion. Color rejects lookalike panels.
    The measured collision geometry is deliberately not changed by recognition. */
@@ -726,21 +734,71 @@ async function snapSelectedBlock(force=false){
   blockPlace(accepted.x,accepted.y);blockSnapFeedback(index,accepted.label);
  }catch(e){if(id===blockSnapRequest&&force)document.getElementById('blockSnapStatus').textContent='吸着できませんでした';console.warn(e);}
 }
-function drawBlockZoom(){
- const z=document.getElementById('blockZoom'),b=blockItems[blockSelected];
- z.hidden=!blockZoomVisible||!b||!blockEditing||!document.getElementById('blockDetails').open;if(z.hidden||!img)return;
- const c=z.getContext('2d'),w=z.width,h=z.height,span=112,k=w/span,ox=b.x-span/2,oy=b.y-span/2;
- c.clearRect(0,0,w,h);c.fillStyle='#0b0f16';c.fillRect(0,0,w,h);
- c.save();c.scale(k,k);c.translate(-ox,-oy);c.drawImage(img,0,0,BASE_W,BASE_H);
- if(blockOverlayVisible){const sprite=b.type==='karakuri'?karakuriImage:blockImage;if(sprite.complete&&sprite.naturalWidth){c.globalAlpha=blockOpacity;c.drawImage(sprite,b.x-BLOCK_FACE/2,b.y-42,BLOCK_FACE,84);c.globalAlpha=1;}}
- c.lineWidth=.65;c.strokeStyle='#ffcf79';c.strokeRect(b.x-BLOCK_FACE/2,b.y-42,BLOCK_FACE,84);c.beginPath();c.moveTo(b.x-5,b.y);c.lineTo(b.x+5,b.y);c.moveTo(b.x,b.y-5);c.lineTo(b.x,b.y+5);c.stroke();c.restore();
+// Fine matching uses the full 710x1536 reference coordinate grid, not the half-scale live matcher.
+let precisionBlockModels=null;
+function loadPrecisionModels(){if(!precisionBlockModels)precisionBlockModels=Promise.all(partialBlockRefs.map(async ([type,encoded])=>{const im=new Image();im.src='data:image/webp;base64,'+encoded;await im.decode();const raw=partialCanvas(im,96,96).getContext('2d').getImageData(0,0,96,96).data,gr=blockGrayGrad(raw,96,96);
+ const patches=[[6,8,16,33,'gx'],[6,42,16,32,'gx'],[74,8,16,33,'gx'],[74,42,16,32,'gx'],[12,6,32,16,'gy'],[44,6,32,16,'gy'],[12,68,32,18,'gy'],[44,68,32,18,'gy'],[22,22,23,23,'gx'],[50,22,23,23,'gy'],[22,48,23,23,'gy'],[50,48,23,23,'gx']].map(([x,y,w,h,axis])=>{const vals=new Float32Array(w*h);let en=0,k=0;for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const v=gr[axis][j*96+i];vals[k++]=v;en+=v*v;}return {x:x-48,y:y-48,w,h,axis,vals,en};});return {type,patches};})).catch(e=>{precisionBlockModels=null;throw e;});return precisionBlockModels;}
+function finePatchScore(gr,patches,x,y){
+ const scores=[];for(const p of patches){const x0=x+p.x,y0=y+p.y;if(p.en<1||x0<1||y0<1||x0+p.w>=gr.w||y0+p.h>=gr.h)continue;let dot=0,en=0,k=0;const src=gr[p.axis];for(let j=0;j<p.h;j++){let i=(y0+j)*gr.w+x0;for(let l=0;l<p.w;l++){const v=src[i++];dot+=v*p.vals[k++];en+=v*v;}}if(en>1)scores.push(dot/Math.sqrt(en*p.en));}
+ scores.sort((a,b)=>b-a);if(scores.length<2)return {score:-1,strong:0,top:-1};const strong=scores.filter(v=>v>=.60).length;return {score:(scores[0]*.4+scores[1]*.35+(scores[2]??scores[1])*.25),strong,top:scores[0]};
 }
+function chooseFineBlock(gr,models,cx,cy,r,lockX,lockY){
+ let best=null,base=null;
+ for(let dy=lockY?0:-r;dy<=(lockY?0:r);dy++)for(let dx=lockX?0:-r;dx<=(lockX?0:r);dx++){
+  const dist=Math.hypot(dx,dy);if(dist>r)continue;
+  for(const m of models){const z=finePatchScore(gr,m.patches,cx+dx,cy+dy);const v={...z,dx,dy,quality:z.score-dist*.003};if(!dx&&!dy&&(!base||v.score>base.score))base=v;if(!best||v.quality>best.quality)best=v;}
+ }
+ if(!best||!base||best.strong<2||best.top<.72||best.score<.57||best.score-base.score<.012)return null;
+ return best;
+}
+async function finishBlockPrecision(latch){
+ if(!blockSnapEnabled||!blockEditing||blockDeleteMode||!img||document.getElementById('blockRead').disabled)return;
+ if(!latch)await snapSelectedBlock();
+ if(!blockEditing||!blockSnapEnabled||blockDeleteMode||blockPointer!==null)return;
+ const b=blockItems[blockSelected];if(!b)return;
+ const index=blockSelected,source=img,id=++blockSnapRequest,x=b.x,y=b.y,type=b.type;
+ // A fully aligned cell is already geometrically constrained. Never let noisy image evidence move it.
+ const grid=blockGridTarget(blockItems,b,x,y,3);
+ const lockX=latch?.kind==='grid'||grid?.kind==='grid'||!!latch?.lockX||!!grid?.lockX;
+ const lockY=latch?.kind==='grid'||grid?.kind==='grid'||!!latch?.lockY||!!grid?.lockY;
+ if(lockX&&lockY)return;
+ try{
+  const models=(await loadPrecisionModels()).filter(m=>m.type===type);
+  if(id!==blockSnapRequest||source!==img||!blockEditing||blockDeleteMode||blockPointer!==null||blockSelected!==index||blockItems[index]!==b||b.x!==x||b.y!==y||b.type!==type)return;
+  const span=120,ox=Math.round(x)-span/2,oy=Math.round(y)-span/2,c=document.createElement('canvas');c.width=span;c.height=span;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(source,-ox,-oy,BASE_W,BASE_H);
+  const gr=blockGrayGrad(q.getImageData(0,0,span,span).data,span,span),fine=chooseFineBlock(gr,models,span/2,span/2,5,lockX,lockY);
+  if(!fine)return;
+  const nx=lockX?x:Math.round(x)+fine.dx,ny=lockY?y:Math.round(y)+fine.dy;
+  if(blockItems.some(p=>p!==b&&Math.hypot(p.x-nx,p.y-ny)<45))return;
+  blockPlace(nx,ny);blockSnapFeedback(index,'精密吸着');
+ }catch(e){console.warn('Fine alignment unavailable; live alignment retained',e);}
+}
+function drawBlockZoom(){
+ const b=blockItems[blockSelected];if(!b||!img||!blockEditing||blockDeleteMode)return;
+ for(const id of ['blockRawZoom','blockZoom']){
+  const z=document.getElementById(id),c=z.getContext('2d'),span=112,k=z.width/span,ox=b.x-span/2,oy=b.y-span/2;
+  c.clearRect(0,0,z.width,z.height);c.fillStyle='#0b0f16';c.fillRect(0,0,z.width,z.height);
+  c.save();c.scale(k,k);c.translate(-ox,-oy);c.drawImage(img,0,0,BASE_W,BASE_H);
+  if(id==='blockZoom'){const sprite=b.type==='karakuri'?karakuriImage:blockImage;if(sprite.complete&&sprite.naturalWidth){c.globalAlpha=.55;c.drawImage(sprite,b.x-BLOCK_FACE/2,b.y-42,BLOCK_FACE,84);c.globalAlpha=1;}c.lineWidth=.8;c.strokeStyle='#70e0ba';c.strokeRect(b.x-BLOCK_FACE/2,b.y-42,BLOCK_FACE,84);c.beginPath();c.moveTo(b.x-5,b.y);c.lineTo(b.x+5,b.y);c.moveTo(b.x,b.y-5);c.lineTo(b.x,b.y+5);c.stroke();}
+  c.restore();
+ }
+}
+// Exact union boundary of expanded collision boxes; remove internal and wall-coincident edges.
+function blockBoundarySegments(boxes,wall){
+ const clipped=boxes.map(b=>({l:Math.max(b.l,wall.L),r:Math.min(b.r,wall.R),t:Math.max(b.t,wall.T),b:Math.min(b.b,wall.B)})).filter(b=>b.l<b.r&&b.t<b.b);
+ const xs=[...new Set(clipped.flatMap(b=>[b.l,b.r]))].sort((a,b)=>a-b),ys=[...new Set(clipped.flatMap(b=>[b.t,b.b]))].sort((a,b)=>a-b);
+ const inside=(x,y)=>clipped.some(b=>x>b.l&&x<b.r&&y>b.t&&y<b.b);
+ const out=[],eps=1e-5;
+ for(const x of xs){if(x<=wall.L+eps||x>=wall.R-eps)continue;for(let i=1;i<ys.length;i++){const a=ys[i-1],b=ys[i],mid=(a+b)/2;if(inside(x-eps,mid)!==inside(x+eps,mid))out.push([x,a,x,b]);}}
+ for(const y of ys){if(y<=wall.T+eps||y>=wall.B-eps)continue;for(let i=1;i<xs.length;i++){const a=xs[i-1],b=xs[i],mid=(a+b)/2;if(inside(mid,y-eps)!==inside(mid,y+eps))out.push([a,y,b,y]);}}
+ return out;
+}
+function drawBlockBoundaries(){if(!showWalls||!blockActive())return;const lines=blockBoundarySegments(blockBoxes(),WALL);ctx.save();ctx.strokeStyle='rgba(0,220,255,.88)';ctx.lineWidth=2.5;ctx.setLineDash([10,7]);ctx.beginPath();for(const [x,y,a,b] of lines){ctx.moveTo(x,y);ctx.lineTo(a,b);}ctx.stroke();ctx.restore();}
 
 async function recognizeBlocks(){
  if(!img||!blockEditing)return;
  const token=++blockScanToken,source=img,button=document.getElementById('blockRead');
- button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='認識中…';cancelBlockGesture();
- for(const id of ['blockAdd','blockAddK','blockDelete','blockType','blockIndividual','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=true;
+ setBlockReadBusy(true);blockDeleteMode=false;cancelBlockGesture();syncBlocks();
  try{
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   const alive=()=>token===blockScanToken&&source===img&&blockEditing;
@@ -753,11 +811,11 @@ async function recognizeBlocks(){
   blockSelected=-1;blockAdding=false;syncBlocks();draw();
   document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+(found.some(b=>b.candidate)?'｜黄色はタップして確定':'');
  }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='認識エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
- finally{if(token===blockScanToken){button.disabled=false;button.setAttribute('aria-busy','false');button.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;document.getElementById('blockDelete').disabled=blockSelected<0;document.getElementById('blockIndividual').disabled=blockSelected<0;}}
+ finally{if(token===blockScanToken){const info=document.getElementById('blockInfo').textContent;setBlockReadBusy(false);syncBlocks();document.getElementById('blockInfo').textContent=info;}}
 }
 document.getElementById('blockRead').onclick=recognizeBlocks;
 
-function resetBlocks(){blockEdgeCache=null;blockLiveModels=null;for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").setAttribute("aria-busy","false");document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
+function resetBlocks(){blockEdgeCache=null;blockLiveModels=null;blockScanToken++;setBlockReadBusy(false);blockNextType="normal";blockItems=[];blockDeleted=[];blockDeleteMode=false;blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
 
 function blockTrace(x,y,ax,ay,n,maxLen,wall,boxes){
  const eps=1e-7, tie=1e-6, points=[{x,y}]; let dx=ax-x,dy=ay-y,d=Math.hypot(dx,dy);
@@ -877,7 +935,7 @@ function draw(){
   }
 
   if(!blockEditing && showAutoMarkers && characters.length){characters.forEach((c,i)=>{ctx.save();ctx.strokeStyle=i===selectedCharacter?'#fff36a':'#46dfff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.x,c.y,ball.r,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.fillText(c.label,c.x,c.y-ball.r-9);ctx.restore();});}
-  if(!blockEditing){if(locked) drawGuide();
+  if(!blockEditing){drawBlockBoundaries();if(locked) drawGuide();
   if(!locked && manualAdjustMode) drawPlacementUI();}else drawBlocks();
 }
 
