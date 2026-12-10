@@ -214,13 +214,39 @@ html.ios-standalone header { top: 0 !important; }
 #rankProgress.block-inspecting{visibility:hidden;pointer-events:none}
 @media(max-width:360px){#blockPanel{padding:6px;gap:5px}.block-controller{gap:4px;grid-template-columns:minmax(57px,.8fr) minmax(0,1.5fr) minmax(79px,1fr)}#blockPanel button{font-size:10px}.block-title{font-size:11px}}
 @media(prefers-reduced-motion:reduce){#blockPanel,#blockInspector,#dock:not(.block-workspace)>.toolbar{animation:none}}
+/* r9: compact controller and upper snap switch. */
+#blockPanel{gap:5px;padding:6px}
+.block-controller{grid-template-columns:minmax(58px,.72fr) minmax(0,1.4fr) minmax(114px,1.3fr);gap:5px}
+.block-dpad{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,38px);gap:3px}
+#blockPanel .block-dpad button{font-size:19px;min-height:0;min-width:0}
+#blockPanel .block-dpad .block-corner{font-size:16px;background:#202a36;border-color:#394859;width:100%;height:100%;padding:5px;align-self:center;justify-self:center}
+#blockPanel .block-dpad .block-corner svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#blockClose{grid-area:1/3}#blockUndo{grid-area:3/3}
+#blockPanel #blockClose svg{width:16px;height:16px}
+#blockRead{height:94px}
+#blockPanel .block-tile{height:90px;flex-basis:max(44px,calc((100% - 5px)/2))}
+.block-tools{padding-top:4px;gap:5px}
+#blockDone{width:auto;flex:1;font-size:12px;min-height:36px;background:#155f98;border-color:#3aa8ef}
+.block-tools button{min-height:36px}
+.block-footer{min-height:14px;gap:4px}
+#blockInfo,#blockHelp{font-size:10px}
+#blockInspector{pointer-events:auto;gap:6px}
+.block-inspector-copy{flex:1;align-self:stretch;justify-content:center;gap:3px}
+#blockSnapToggle{min-height:28px;align-self:flex-start;font-size:10px;white-space:nowrap;padding:4px 7px;flex:none}
+.block-preview-pair{pointer-events:none;max-width:48%;min-width:0}
+.block-preview-pair figure{height:min(100%,17vw,100px);max-width:calc((100% - 4px)/2);aspect-ratio:1}
+#blockInspector.no-selection .block-preview-pair{display:none}
+#blockInspector.no-selection .block-inspector-copy{padding-left:8px}
+#blockInspector.no-selection #blockSelectionLabel{font-size:15px}
+#blockSnapStatus{min-height:13px}
+@media(max-width:360px){.block-controller{grid-template-columns:minmax(52px,.7fr) minmax(0,1.35fr) minmax(108px,1.3fr);gap:4px}.block-dpad{grid-template-rows:repeat(3,35px);gap:2px}#blockPanel .block-tile{flex-basis:max(41px,calc((100% - 5px)/2))}}
 </style>
 </head>
 <body>
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 ブロックコントローラー r8</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 対称・精密吸着 r9</span></div>
 </header>
 
 <div id="wrap">
@@ -228,7 +254,7 @@ html.ios-standalone header { top: 0 !important; }
   <div id="rankProgress" class="rank-progress" aria-live="polite"></div>
   <div id="blockInspector" hidden>
     <div class="block-preview-pair"><figure><canvas id="blockRawZoom" width="224" height="224"></canvas><figcaption>元画像</figcaption></figure><figure><canvas id="blockZoom" width="224" height="224"></canvas><figcaption>補正</figcaption></figure></div>
-    <div class="block-inspector-copy"><small>ALIGNMENT</small><span id="blockSelectionLabel"></span><strong id="blockSnapStatus" aria-live="polite"></strong></div>
+    <div class="block-inspector-copy"><small>BLOCK ALIGNMENT</small><span id="blockSelectionLabel"></span><strong id="blockSnapStatus" aria-live="polite"></strong><button id="blockSnapToggle" aria-pressed="true">吸着 ON</button></div>
   </div>
   <div id="dock">
     <div class="toolbar">
@@ -242,13 +268,12 @@ html.ios-standalone header { top: 0 !important; }
       <button id="blockEdit">ブロック</button>
     </div>
     <div id="blockPanel" hidden>
-      <div class="block-bar"><span class="block-title">ブロック編集</span><div class="block-bar"><button id="blockSnapToggle" aria-pressed="true">吸着 ON</button><button id="blockDone" aria-label="ブロック編集を閉じる">×</button></div></div>
       <div class="block-controller">
         <button id="blockRead" aria-busy="false"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 10V4h6m8 0h6v6m0 8v6h-6m-8 0H4v-6M8 14h12"/></svg><span id="blockReadLabel">読み込み</span></button>
         <div class="block-palette" id="blockPalette" aria-label="ブロック追加"></div>
-        <div class="block-dpad"><button id="blockUp" aria-label="上へ1px">▲</button><button id="blockLeft" aria-label="左へ1px">◀</button><span class="block-dpad-center">1px</span><button id="blockRight" aria-label="右へ1px">▶</button><button id="blockDown" aria-label="下へ1px">▼</button></div>
+        <div class="block-dpad"><button id="blockUp" aria-label="上へ1px">▲</button><button id="blockLeft" aria-label="左へ1px">◀</button><span class="block-dpad-center">1px</span><button id="blockRight" aria-label="右へ1px">▶</button><button id="blockDown" aria-label="下へ1px">▼</button><button id="blockClose" class="block-corner" aria-label="ブロック編集を閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><button id="blockUndo" class="block-corner" aria-label="直前の削除を取り消す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12" transform="translate(1 -2)"/></svg></button></div>
       </div>
-      <div class="block-tools"><button id="blockEnable" aria-pressed="true">判定 ON</button><button id="blockDelete" aria-pressed="false">削除モード</button><button id="blockUndo" aria-label="直前の削除を取り消す">↶</button></div>
+      <div class="block-tools"><button id="blockEnable" aria-pressed="true">判定 ON</button><button id="blockDelete" aria-pressed="false">削除モード</button><button id="blockDone">完了</button></div>
       <div class="block-footer"><div id="blockInfo" role="status"></div><div id="blockHelp"></div></div>
     </div>
     <div class="controls">
@@ -328,9 +353,9 @@ function syncBlocks(){
  blockEdit.textContent=blockItems.length?'ブロック '+blockItems.length+(blockEnabled?'':' OFF'):'ブロック';
  blockEnable.textContent='判定 '+(blockEnabled?'ON':'OFF');blockEnable.setAttribute('aria-pressed',String(blockEnabled));
  document.getElementById('blockInfo').textContent=blockKinds.map(k=>k.label+' '+blockItems.filter(b=>b.type===k.type&&!b.candidate).length).join('・')+(blockItems.some(b=>b.candidate)?'｜候補 '+blockItems.filter(b=>b.candidate).length:'');
- const inspecting=blockEditing&&!!sel&&!blockDeleteMode;
- document.getElementById('blockInspector').hidden=!inspecting;document.getElementById('rankProgress').classList.toggle('block-inspecting',inspecting);
- document.getElementById('blockSelectionLabel').textContent=sel?(blockKinds.find(k=>k.type===sel.type)?.label||'ブロック')+' '+(blockSelected+1)+' / '+blockItems.length:'';
+ const inspecting=blockEditing,inspector=document.getElementById('blockInspector');
+ inspector.hidden=!inspecting;inspector.classList.toggle('no-selection',!sel||blockDeleteMode);document.getElementById('rankProgress').classList.toggle('block-inspecting',inspecting);
+ document.getElementById('blockSelectionLabel').textContent=blockDeleteMode?'削除モード':sel?(blockKinds.find(k=>k.type===sel.type)?.label||'ブロック')+' '+(blockSelected+1)+' / '+blockItems.length:'ブロック編集';
  const snap=document.getElementById('blockSnapToggle');snap.textContent='吸着 '+(blockSnapEnabled?'ON':'OFF');snap.setAttribute('aria-pressed',String(blockSnapEnabled));snap.disabled=busy;
  const del=document.getElementById('blockDelete');del.textContent=blockDeleteMode?'削除中':'削除モード';del.setAttribute('aria-pressed',String(blockDeleteMode));del.disabled=busy;
  document.getElementById('blockUndo').disabled=busy||!blockDeleted.length;
@@ -483,7 +508,7 @@ function blockUp(e){
  const g=blockGesture;
  if(g&&!g.moved&&e.type==='pointerup'&&g.hit>=0){
   if(blockDeleteMode){removeBlockAt(g.hit);}
-  else{blockSelected=g.hit;const b=blockItems[g.hit];if(b?.candidate){b.candidate=false;b.active=true;blockSnapFeedback(g.hit,'認識確定');}syncBlocks();}
+  else{blockSelected=g.hit;const b=blockItems[g.hit];if(b?.candidate){b.candidate=false;b.active=true;b.inferredSymmetry=false;blockSnapFeedback(g.hit,'認識確定');}syncBlocks();}
  }
  blockPointer=null;blockGesture=null;draw();
  if(!blockDeleteMode&&g?.moved&&e.type==='pointerup'&&g.index>=0)finishBlockPrecision(g.latch);
@@ -510,7 +535,15 @@ document.getElementById('blockDelete').onclick=()=>{blockDeleteMode=!blockDelete
 document.getElementById('blockUndo').onclick=undoBlockDelete;
 blockEnable.onclick=()=>{blockEnabled=!blockEnabled;syncBlocks();draw();};
 document.getElementById('blockDone').onclick=blockFinish;
-for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]])document.getElementById(id).onclick=()=>{const b=blockItems[blockSelected];if(b&&!blockDeleteMode){invalidateBlockSnap();blockPlace(b.x+dx,b.y+dy);draw();}};
+document.getElementById('blockClose').onclick=blockFinish;
+for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]]){
+ const btn=document.getElementById(id);let delay=null,repeat=null;
+ const step=()=>{const b=blockItems[blockSelected];if(blockEditing&&b&&!blockDeleteMode&&!btn.disabled){invalidateBlockSnap();blockPlace(b.x+dx,b.y+dy);draw();}};
+ const stop=()=>{clearTimeout(delay);clearInterval(repeat);delay=repeat=null;};
+ btn.addEventListener('pointerdown',e=>{if(btn.disabled||e.button!==undefined&&e.button!==0)return;e.preventDefault();stop();try{btn.setPointerCapture(e.pointerId);}catch(_){}step();delay=setTimeout(()=>{repeat=setInterval(step,75);},350);});
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(event,stop);
+ btn.addEventListener('contextmenu',e=>e.preventDefault());btn.addEventListener('click',e=>{if(e.detail===0)step();});
+}
 document.getElementById('blockSnapToggle').onclick=()=>{blockSnapEnabled=!blockSnapEnabled;invalidateBlockSnap();syncBlocks();draw();};
 /* Template recognition. Work from the original screenshot, never from drawn guides.
    Upper face patches tolerate bottom HUD/laser occlusion. Color rejects lookalike panels.
@@ -736,7 +769,7 @@ async function snapSelectedBlock(force=false){
 // Fine matching uses the full 710x1536 reference coordinate grid, not the half-scale live matcher.
 let precisionBlockModels=null;
 function loadPrecisionModels(){if(!precisionBlockModels)precisionBlockModels=Promise.all(partialBlockRefs.map(async ([type,encoded])=>{const im=new Image();im.src='data:image/webp;base64,'+encoded;await im.decode();const raw=partialCanvas(im,96,96).getContext('2d').getImageData(0,0,96,96).data,gr=blockGrayGrad(raw,96,96);
- const patches=[[6,8,16,33,'gx'],[6,42,16,32,'gx'],[74,8,16,33,'gx'],[74,42,16,32,'gx'],[12,6,32,16,'gy'],[44,6,32,16,'gy'],[12,68,32,18,'gy'],[44,68,32,18,'gy'],[22,22,23,23,'gx'],[50,22,23,23,'gy'],[22,48,23,23,'gy'],[50,48,23,23,'gx']].map(([x,y,w,h,axis])=>{const vals=new Float32Array(w*h);let en=0,k=0;for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const v=gr[axis][j*96+i];vals[k++]=v;en+=v*v;}return {x:x-48,y:y-48,w,h,axis,vals,en};});return {type,patches};})).catch(e=>{precisionBlockModels=null;throw e;});return precisionBlockModels;}
+ const patches=[[6,8,16,33,'gx'],[6,42,16,32,'gx'],[74,8,16,33,'gx'],[74,42,16,32,'gx'],[12,6,32,16,'gy'],[44,6,32,16,'gy'],[12,68,32,18,'gy'],[44,68,32,18,'gy'],[22,22,23,23,'gx'],[50,22,23,23,'gy'],[22,48,23,23,'gy'],[50,48,23,23,'gx'],[5,4,12,22,'gx'],[77,4,12,22,'gx'],[5,60,12,23,'gx'],[77,60,12,23,'gx'],[12,4,23,10,'gy'],[36,4,23,10,'gy'],[60,4,23,10,'gy'],[12,76,23,12,'gy'],[36,76,23,12,'gy'],[60,76,23,12,'gy'],[12,56,23,12,'gy'],[36,56,23,12,'gy'],[60,56,23,12,'gy']].map(([x,y,w,h,axis])=>{const vals=new Float32Array(w*h);let en=0,k=0;for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const v=gr[axis][j*96+i];vals[k++]=v;en+=v*v;}return {x:x-48,y:y-48,w,h,axis,vals,en};});return {type,patches};})).catch(e=>{precisionBlockModels=null;throw e;});return precisionBlockModels;}
 function finePatchScore(gr,patches,x,y){
  const scores=[];for(const p of patches){const x0=x+p.x,y0=y+p.y;if(p.en<1||x0<1||y0<1||x0+p.w>=gr.w||y0+p.h>=gr.h)continue;let dot=0,en=0,k=0;const src=gr[p.axis];for(let j=0;j<p.h;j++){let i=(y0+j)*gr.w+x0;for(let l=0;l<p.w;l++){const v=src[i++];dot+=v*p.vals[k++];en+=v*v;}}if(en>1)scores.push(dot/Math.sqrt(en*p.en));}
  scores.sort((a,b)=>b-a);if(scores.length<2)return {score:-1,strong:0,top:-1};const strong=scores.filter(v=>v>=.60).length;return {score:(scores[0]*.4+scores[1]*.35+(scores[2]??scores[1])*.25),strong,top:scores[0]};
@@ -750,28 +783,112 @@ function chooseFineBlock(gr,models,cx,cy,r,lockX,lockY){
  if(!best||!base||best.strong<2||best.top<.72||best.score<.57||best.score-base.score<.012)return null;
  return best;
 }
+
+ // Infer reflection axes from distinct observed pairs, not from the wall midpoint alone.
+function symmetryAxes(items,excluded=null){
+ const known=items.filter(q=>q!==excluded&&q.active!==false&&!q.candidate&&!q.inferredSymmetry);
+ const axes={x:[],y:[]};
+ for(let i=0;i<known.length;i++)for(let j=i+1;j<known.length;j++){
+  const a=known[i],b=known[j];if(a.type!==b.type)continue;
+  for(const axis of ['x','y']){
+   const other=axis==='x'?'y':'x',mid=axis==='x'?(WALL.L+WALL.R)/2:(WALL.T+WALL.B)/2;
+   const center=(a[axis]+b[axis])/2;
+   if(Math.abs(a[other]-b[other])>6||Math.abs(a[axis]-b[axis])<150||Math.abs(center-mid)>30)continue;
+   axes[axis].push({center,type:a.type,a,b});
+  }
+ }
+ const clusters={x:[],y:[]};
+ for(const axis of ['x','y'])for(const type of [...new Set(axes[axis].map(p=>p.type))]){
+  const pairs=axes[axis].filter(p=>p.type===type).sort((a,b)=>a.center-b.center);
+  for(const p of pairs){let g=clusters[axis].find(q=>q.type===type&&Math.abs(q.center-p.center)<=3);if(!g){g={type,center:p.center,pairs:[]};clusters[axis].push(g);}g.pairs.push(p);g.center=blockMedian(g.pairs.map(v=>v.center));}
+ }
+ // One same-type pair is usable as a prior only with image evidence. Other-type
+ // axes provide a broader hint, not an exact coordinate constraint.
+ return clusters;
+}
+function symmetryProposals(items,b,x,y,range=24){
+ const axes=symmetryAxes(items,b),known=items.filter(q=>q!==b&&q.active!==false&&!q.candidate&&!q.inferredSymmetry&&q.type===b.type),out=[];
+ for(const axis of ['x','y'])for(const g of axes[axis]){
+  for(const q of known){
+   const p={x:q.x,y:q.y};p[axis]=2*g.center-q[axis];
+   if(Math.abs(p[axis]-q[axis])<150||Math.hypot(p.x-x,p.y-y)>range||p.x<0||p.x>BASE_W||p.y<WALL.T-BLOCK_HALF_Y||p.y>WALL.B+BLOCK_HALF_Y||items.some(o=>o!==b&&Math.hypot(o.x-p.x,o.y-p.y)<45))continue;
+   const same=g.type===b.type,independent=g.pairs.filter(v=>v.a!==q&&v.b!==q).length;
+   if(!same&&g.pairs.length<2)continue;
+   out.push({...p,axis,same,independent,support:g.pairs.length,kind:'symmetry',label:'対称位置に吸着'});
+  }
+ }
+ return out.sort((a,b)=>Number(b.same)-Number(a.same)||b.independent-a.independent||b.support-a.support||Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
+}
+function localPrecisionImage(source,x,y,span=160){
+ const ox=Math.round(x)-span/2,oy=Math.round(y)-span/2,c=document.createElement('canvas');c.width=span;c.height=span;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(source,-ox,-oy,BASE_W,BASE_H);
+ return {gr:blockGrayGrad(q.getImageData(0,0,span,span).data,span,span),ox,oy};
+}
+function precisionCandidate(gr,models,x,y){let best={score:-1,strong:0,top:-1};for(const m of models){const p=finePatchScore(gr,m.patches,x,y);if(p.score>best.score)best=p;}return best;}
+function searchSymmetry(source,models,proposals,x,y,items,b){
+ let best=null;
+ for(const p of proposals.slice(0,6)){
+  const local=localPrecisionImage(source,p.x,p.y,160),cx=Math.round(p.x)-local.ox,cy=Math.round(p.y)-local.oy;
+  // Mirroring preserves the other axis exactly. Search a slightly wider range along
+  // the mirrored axis when the reference axis came from another block type.
+  const r=p.same?4:18;
+  for(let d=-r;d<=r;d++){
+   const xx=cx+(p.axis==='x'?d:0),yy=cy+(p.axis==='y'?d:0),nx=xx+local.ox,ny=yy+local.oy;
+   if(Math.hypot(nx-x,ny-y)>26||items.some(q=>q!==b&&Math.hypot(q.x-nx,q.y-ny)<45))continue;
+   const z=precisionCandidate(local.gr,models,xx,yy);
+   const min=p.same?.60:.69;
+   if(z.strong<2||z.top<.75||z.score<min)continue;
+   const quality=z.score-Math.abs(d)*(p.same?.018:.003)-Math.hypot(nx-x,ny-y)*.003+(p.same?.035:0);
+   if(!best||quality>best.quality)best={...z,x:nx,y:ny,quality,label:p.label,same:p.same};
+  }
+ }
+ return best;
+}
+async function supplementSymmetricBlocks(source,found,alive){
+ const models=await loadPrecisionModels(),original=found.slice(),out=[];
+ for(const anchor of original.filter(p=>p.active!==false&&!p.candidate)){
+  if(!alive())return [];
+  const axes=symmetryAxes(original),proposals=[];
+  for(const axis of ['x','y'])for(const g of axes[axis]){
+   const same=g.type===anchor.type;
+   if(!same&&g.pairs.length<2)continue;
+   const p={x:anchor.x,y:anchor.y};p[axis]=2*g.center-anchor[axis];
+   if(Math.abs(p[axis]-anchor[axis])<150||p.x<0||p.x>BASE_W||p.y<WALL.T-BLOCK_HALF_Y||p.y>WALL.B+BLOCK_HALF_Y||[...original,...out].some(q=>Math.hypot(q.x-p.x,q.y-p.y)<45))continue;
+   proposals.push({...p,axis,same,independent:g.pairs.length,support:g.pairs.length,label:'対称候補'});
+  }
+  for(const p of proposals.slice(0,3)){
+   const m=models.filter(v=>v.type===anchor.type),candidate=searchSymmetry(source,m,[p],p.x,p.y,[...original,...out],null);
+   if(candidate&&candidate.score>=.69&&candidate.strong>=2&&!([...original,...out].some(q=>Math.hypot(q.x-candidate.x,q.y-candidate.y)<45)))out.push({x:candidate.x,y:candidate.y,type:anchor.type,active:false,candidate:true,inferredSymmetry:true,score:candidate.score});
+  }
+  await new Promise(r=>setTimeout(r,0));
+ }
+ return out;
+}
+
 async function finishBlockPrecision(latch){
  if(!blockSnapEnabled||!blockEditing||blockDeleteMode||!img||document.getElementById('blockRead').disabled)return;
  const index=blockSelected,source=img,b=blockItems[index];if(!b)return;
- const expected=blockSnapRequest+(latch?0:1);
+ const released={x:b.x,y:b.y},expected=blockSnapRequest+(latch?0:1);
  if(!latch)await snapSelectedBlock();
  if(expected!==blockSnapRequest||source!==img||blockSelected!==index||blockItems[index]!==b||!blockEditing||!blockSnapEnabled||blockDeleteMode||blockPointer!==null)return;
  const id=++blockSnapRequest,x=b.x,y=b.y,type=b.type;
- // A fully aligned cell is already geometrically constrained. Never let noisy image evidence move it.
- const grid=blockGridTarget(blockItems,b,x,y,3);
- const lockX=latch?.kind==='grid'||grid?.kind==='grid'||!!latch?.lockX||!!grid?.lockX;
- const lockY=latch?.kind==='grid'||grid?.kind==='grid'||!!latch?.lockY||!!grid?.lockY;
- if(lockX&&lockY)return;
+ const grid=blockGridTarget(blockItems,b,x,y,3),lockX=latch?.kind==='grid'||grid?.kind==='grid'||!!latch?.lockX||!!grid?.lockX,lockY=latch?.kind==='grid'||grid?.kind==='grid'||!!latch?.lockY||!!grid?.lockY;
+ // Exact grid alignment is not shifted; still report the protected geometry.
+ if(lockX&&lockY){document.getElementById('blockSnapStatus').textContent='整列位置を保持';return;}
+ document.getElementById('blockSnapStatus').textContent='精密照合中…';
  try{
   const models=(await loadPrecisionModels()).filter(m=>m.type===type);
   if(id!==blockSnapRequest||source!==img||!blockEditing||blockDeleteMode||blockPointer!==null||blockSelected!==index||blockItems[index]!==b||b.x!==x||b.y!==y||b.type!==type)return;
-  const span=120,ox=Math.round(x)-span/2,oy=Math.round(y)-span/2,c=document.createElement('canvas');c.width=span;c.height=span;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(source,-ox,-oy,BASE_W,BASE_H);
-  const gr=blockGrayGrad(q.getImageData(0,0,span,span).data,span,span),fine=chooseFineBlock(gr,models,span/2,span/2,5,lockX,lockY);
-  if(!fine)return;
-  const nx=lockX?x:Math.round(x)+fine.dx,ny=lockY?y:Math.round(y)+fine.dy;
-  if(blockItems.some(p=>p!==b&&Math.hypot(p.x-nx,p.y-ny)<45))return;
-  blockPlace(nx,ny);blockSnapFeedback(index,'精密吸着');
- }catch(e){console.warn('Fine alignment unavailable; live alignment retained',e);}
+  const loc=localPrecisionImage(source,x,y),cx=Math.round(x)-loc.ox,cy=Math.round(y)-loc.oy,gr=loc.gr;
+  const base=precisionCandidate(gr,models,cx,cy),fine=chooseFineBlock(gr,models,cx,cy,9,lockX,lockY);
+  let target=fine?{x:lockX?x:Math.round(x)+fine.dx,y:lockY?y:Math.round(y)+fine.dy,score:fine.score,label:'精密吸着'}:null;
+  const proposals=symmetryProposals(blockItems,b,released.x,released.y,30);
+  const mirrored=searchSymmetry(source,models,proposals,released.x,released.y,blockItems,b);
+  if(mirrored&&(!lockX||Math.abs(mirrored.x-x)<.6)&&(!lockY||Math.abs(mirrored.y-y)<.6)&&mirrored.score>=Math.max(base.score-.025,target?target.score-.025:0)&&Math.hypot(mirrored.x-x,mirrored.y-y)<=24)target={...mirrored,x:lockX?x:mirrored.x,y:lockY?y:mirrored.y};
+  if(target&& !blockItems.some(p=>p!==b&&Math.hypot(p.x-target.x,p.y-target.y)<45)){
+   blockPlace(target.x,target.y);blockSnapFeedback(index,target.label);return;
+  }
+  document.getElementById('blockSnapStatus').textContent=base.score>=.65&&base.strong>=2?'精密照合済み':'位置を保持';
+ }catch(e){if(id===blockSnapRequest)document.getElementById('blockSnapStatus').textContent='位置を保持';console.warn('Fine alignment unavailable; live alignment retained',e);}
 }
 function drawBlockZoom(){
  const b=blockItems[blockSelected];if(!b||!img||!blockEditing||blockDeleteMode)return;
@@ -794,7 +911,7 @@ function blockBoundarySegments(boxes,wall){
  return out;
 }
 let blockBoundaryCache={key:'',lines:[]};
-function drawBlockBoundaries(){if(!showWalls||!blockActive())return;const boxes=blockBoxes(),key=JSON.stringify(boxes);if(key!==blockBoundaryCache.key)blockBoundaryCache={key,lines:blockBoundarySegments(boxes,WALL)};const lines=blockBoundaryCache.lines;ctx.save();ctx.strokeStyle='rgba(0,220,255,.88)';ctx.lineWidth=2.5;ctx.setLineDash([10,7]);ctx.beginPath();for(const [x,y,a,b] of lines){ctx.moveTo(x,y);ctx.lineTo(a,b);}ctx.stroke();ctx.restore();}
+function drawBlockBoundaries(){if(!showWalls||!blockActive())return;const boxes=blockBoxes(),key=JSON.stringify(boxes);if(key!==blockBoundaryCache.key)blockBoundaryCache={key,lines:blockBoundarySegments(boxes,WALL)};const lines=blockBoundaryCache.lines;ctx.save();ctx.strokeStyle='rgba(255,194,119,.94)';ctx.lineWidth=2.5;ctx.setLineDash([]);ctx.beginPath();for(const [x,y,a,b] of lines){ctx.moveTo(x,y);ctx.lineTo(a,b);}ctx.stroke();ctx.restore();}
 
 async function recognizeBlocks(){
  if(!img||!blockEditing)return;
@@ -807,6 +924,8 @@ async function recognizeBlocks(){
   const found=await detectPartialBlocks(source,alive);
   if(!alive())return;
   try{const models=await getBlockModels();const k=models.find(m=>m.type==='karakuri');if(k&&alive()){const more=await findOverlayBlocks(getBlockEdgeSource(source).gr,k.model,found,alive);if(alive())found.push(...more);}}catch(e){console.warn('Outline supplement failed; original detector retained',e);}
+  if(!alive())return;
+  try{const extra=await supplementSymmetricBlocks(source,found,alive);if(alive())found.push(...extra);}catch(e){console.warn('Symmetry supplement unavailable; original detections retained',e);}
   if(token!==blockScanToken||source!==img||!blockEditing)return;
   let added=0;for(const b of found){if(blockItems.some(p=>Math.hypot(p.x-b.x,p.y-b.y)<45))continue;blockItems.push(b);added++;}
   blockSelected=-1;blockAdding=false;syncBlocks();draw();
