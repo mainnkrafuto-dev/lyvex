@@ -194,7 +194,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 吸着・輪郭認識 r5</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 ライブ吸着 r6</span></div>
 </header>
 
 <div id="wrap">
@@ -310,7 +310,7 @@ function syncBlocks(){
  document.getElementById('blockType').textContent=sel?.type==='karakuri'?'からくり':'通常';
  document.getElementById('blockIndividual').textContent=sel?.candidate?'確定する':'個別 '+(sel?.active===false?'OFF':'ON');
  document.getElementById('blockIndividual').disabled=!sel;
- document.getElementById('blockHelp').textContent=sel?'ドラッグで選択中のブロックを移動。別のブロックをタップで切替。矢印は1pxずつ。':'補正したいブロックをタップ。追加ボタンで半透過画像を配置。';
+ document.getElementById('blockHelp').textContent=sel?'ドラッグ中に画像・行列へ吸着。離す方向に引くと解除。矢印は1pxずつ。':'補正したいブロックをタップ。追加ボタンで半透過画像を配置。';
 }
 function drawBlocks(){
  if(!blockEditing)return;
@@ -341,6 +341,81 @@ function drawBlocks(){
 }
 function blockPlace(x,y){const b=blockItems[blockSelected];if(!b)return;b.x=Math.max(0,Math.min(BASE_W,x));b.y=Math.max(WALL.T-BLOCK_HALF_Y,Math.min(WALL.B+BLOCK_HALF_Y,y));}
 let blockAdding=false,blockGesture=null;
+
+const BLOCK_SNAP_ENTER=24,BLOCK_SNAP_EXIT=36;
+function blockMedian(values){const a=values.slice().sort((x,y)=>x-y),i=a.length>>1;return a.length%2?a[i]:(a[i-1]+a[i])/2;}
+function blockLattice(items){
+ const known=items.filter(q=>!q.candidate&&q.active!==false),xs=[],ys=[];
+ for(let i=0;i<known.length;i++)for(let j=i+1;j<known.length;j++){
+  const dx=Math.abs(known[i].x-known[j].x),dy=Math.abs(known[i].y-known[j].y);
+  if(dy<=7&&dx>=81&&dx<=95)xs.push(dx);
+  if(dx<=7&&dy>=81&&dy<=95)ys.push(dy);
+ }
+ return {known,px:xs.length?blockMedian(xs):88,py:ys.length?blockMedian(ys):88};
+}
+function blockGridTarget(items,selected,x,y,r=BLOCK_SNAP_ENTER){
+ const {known,px,py}=blockLattice(items.filter(q=>q!==selected));
+ const occupied=(p)=>items.some(q=>q!==selected&&Math.abs(p.x-q.x)<BLOCK_FACE*.85&&Math.abs(p.y-q.y)<84*.85);
+ const valid=p=>p.x>=0&&p.x<=BASE_W&&p.y>=WALL.T-BLOCK_HALF_Y&&p.y<=WALL.B+BLOCK_HALF_Y&&!occupied(p);
+ const proposals=[];
+ for(const q of known)for(const [dx,dy] of [[px,0],[-px,0],[0,py],[0,-py]]){
+  const p={x:q.x+dx,y:q.y+dy};if(Math.hypot(p.x-x,p.y-y)<=r&&valid(p))proposals.push(p);
+ }
+ let best=null;
+ for(const p of proposals){
+  const support=proposals.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<=7);
+  // Average the coordinates implied by multiple adjacent blocks; use actual
+  // recognized row/column centers for the perpendicular axis.
+  const xx=known.filter(q=>Math.abs(q.x-p.x)<=7&&Math.abs(q.y-p.y)<=py*3+7).map(q=>q.x);
+  const yy=known.filter(q=>Math.abs(q.y-p.y)<=7&&Math.abs(q.x-p.x)<=px*3+7).map(q=>q.y);
+  const v={x:xx.length?blockMedian(xx):blockMedian(support.map(q=>q.x)),y:yy.length?blockMedian(yy):blockMedian(support.map(q=>q.y)),label:'ブロックに整列',kind:'grid'};
+  const dist=Math.hypot(v.x-x,v.y-y);if(dist>r||!valid(v))continue;
+  const cost=dist-Math.min(3,support.length-1)*3;
+  if(!best||cost<best.cost)best={...v,cost};
+ }
+ if(best)return best;
+ // A single aligned axis is useful when manually filling completely hidden cells.
+ // It does not change the other coordinate or infer the existence of any block.
+ const ax=known.filter(q=>Math.abs(q.x-x)<=Math.min(13,r)&&Math.abs(q.y-y)<=py*3).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
+ const ay=known.filter(q=>Math.abs(q.y-y)<=Math.min(13,r)&&Math.abs(q.x-x)<=px*3).sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0];
+ if(ax||ay){const p={x:ax?ax.x:x,y:ay?ay.y:y,kind:'axis',label:'行・列に整列',lockX:!!ax,lockY:!!ay};if(valid(p))return p;}
+ return null;
+}
+let blockLiveModels=null;
+function warmBlockSnap(){
+ const source=img;if(!source)return;
+ getBlockModels().then(m=>{if(img===source){blockLiveModels=m;getBlockEdgeSource(source);}}).catch(e=>console.warn('Snap model warmup',e));
+}
+function blockImageTarget(b,x,y,r){
+ if(!blockLiveModels||!img)return null;
+ const gr=getBlockEdgeSource(img).gr;let best=null;
+ for(const m of blockLiveModels.filter(m=>m.type===b.type)){
+  const p=edgeSearchLocal(gr,m.model,x,y,Math.ceil(r/2));
+  if(p.score<.65||Math.hypot(p.x-x,p.y-y)>r||p.x<0||p.x>BASE_W||p.y<WALL.T-BLOCK_HALF_Y||p.y>WALL.B+BLOCK_HALF_Y||blockItems.some(q=>q!==b&&Math.hypot(p.x-q.x,p.y-q.y)<45))continue;
+  if(!best||p.score>best.score)best={...p,kind:'image',label:'画像に吸着'};
+ }
+ return best;
+}
+function liveBlockTarget(g,b,x,y,now){
+ if(!blockSnapEnabled){g.latch=null;return {x,y};}
+ const prior=g.latch;
+ if(prior){
+  if(prior.kind==='axis'){
+   const lx=prior.lockX&&Math.abs(x-prior.x)<=BLOCK_SNAP_EXIT,ly=prior.lockY&&Math.abs(y-prior.y)<=BLOCK_SNAP_EXIT;
+   if(lx||ly){g.latch={...prior,lockX:lx,lockY:ly};return {...g.latch,x:lx?prior.x:x,y:ly?prior.y:y};}
+  }else if(Math.hypot(x-prior.x,y-prior.y)<=BLOCK_SNAP_EXIT)return prior;
+  g.latch=null;
+ }
+ const grid=blockGridTarget(blockItems,b,x,y);
+ // Exact neighboring-cell snaps take priority over noisy image evidence.
+ if(grid?.kind==='grid'){g.latch=grid;return grid;}
+ let image=null;
+ if(now-(g.lastImageAt??-Infinity)>=65){g.lastImageAt=now;image=blockImageTarget(b,x,y,BLOCK_SNAP_ENTER);}
+ const target=image||grid;
+ if(target){g.latch=target;return target;}
+ return {x,y};
+}
+
 function blockHit(p){
  let best=-1,dist=Infinity;
  blockItems.forEach((b,i)=>{const dx=Math.abs(b.x-p.x),dy=Math.abs(b.y-p.y),d=Math.hypot(dx,dy);if(dx<=BLOCK_FACE/2+8&&dy<=50&&d<dist){best=i;dist=d;}});
@@ -349,7 +424,7 @@ function blockHit(p){
 function blockDown(e,p){
  if(!blockEditing)return false;
  if(blockPointer!==null||document.getElementById('blockRead').disabled)return true;
- invalidateBlockSnap();
+ invalidateBlockSnap();warmBlockSnap();
  const hit=blockHit(p),selected=blockItems[blockSelected];
  // A tap selects another block; a drag anywhere moves the already selected one.
  // Never jump the sprite to the finger, including when dragging from below.
@@ -365,7 +440,7 @@ function blockMove(e,p){
   g.moved=true;
   if(g.index<0&&g.hit>=0){blockSelected=g.hit;g.index=g.hit;g.x=blockItems[g.hit].x;g.y=blockItems[g.hit].y;syncBlocks();}
  }
- if(g.index>=0&&blockItems[g.index]){blockSelected=g.index;blockPlace(g.x+dx,g.y+dy);draw();}
+ if(g.index>=0&&blockItems[g.index]){blockSelected=g.index;const old=g.latch;const p=liveBlockTarget(g,blockItems[g.index],g.x+dx,g.y+dy,performance.now());blockPlace(p.x,p.y);if(g.latch&&!old){blockSnapFeedback(g.index,p.label);}else if(!g.latch&&old){invalidateBlockSnap();draw();}else draw();}
  return true;
 }
 function blockUp(e){
@@ -373,7 +448,7 @@ function blockUp(e){
  const g=blockGesture;
  if(g&&!g.moved&&e.type==='pointerup'&&g.hit>=0){blockSelected=g.hit;syncBlocks();}
  blockPointer=null;blockGesture=null;draw();
- if(g?.moved&&e.type==='pointerup'&&g.index>=0)snapSelectedBlock();
+ if(g?.moved&&e.type==='pointerup'&&g.index>=0&&!g.latch)snapSelectedBlock();
 }
 function cancelBlockGesture(){blockPointer=null;blockGesture=null;invalidateBlockSnap();}
 function addManualBlock(type){
@@ -388,7 +463,7 @@ function addManualBlock(type){
  blockItems.push({...best,type,active:true});blockSelected=blockItems.length-1;blockAdding=false;cancelBlockGesture();syncBlocks();draw();
 }
 function blockFinish(){blockScanToken++;const read=document.getElementById('blockRead');read.disabled=false;read.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockEditing=false;blockAdding=false;cancelBlockGesture();blockSelected=-1;syncBlocks();draw();}
-blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;blockSelected=-1;cancelBlockGesture();syncBlocks();draw();};
+blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;blockSelected=-1;cancelBlockGesture();warmBlockSnap();syncBlocks();draw();};
 document.getElementById('blockAdd').onclick=()=>addManualBlock('normal');
 document.getElementById('blockAddK').onclick=()=>addManualBlock('karakuri');
 document.getElementById('blockDelete').onclick=()=>{if(blockSelected>=0)blockItems.splice(blockSelected,1);blockSelected=-1;cancelBlockGesture();syncBlocks();draw();};
@@ -536,6 +611,34 @@ async function detectPartialBlocks(source,alive=()=>true){
   const q={x:p.x,y,type:'karakuri',active:false,candidate:true,score:0};
   if(!chosen.some(b=>near(b,q))&&darkLowerEdge(q.x,q.y))chosen.push(q);
  }
+
+ // Supplemental normal-block recovery. Search only vacant cells supported by
+ // perpendicular neighbors, and require surviving X/face patch evidence.
+ const lattice=blockLattice(chosen),normalMap=maps.normal;
+ const sameCell=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<45;
+ const base=chosen.filter(p=>p.type==='normal'&&!p.candidate);
+ const slots=[];
+ for(const p of base)for(const [dx,dy] of [[lattice.px,0],[-lattice.px,0],[0,lattice.py],[0,-lattice.py]]){
+  const q={x:p.x+dx,y:p.y+dy};
+  if(q.x<0||q.x>BASE_W||q.y<minY*2||q.y>maxY*2||chosen.some(b=>sameCell(b,q))||slots.some(b=>Math.hypot(b.x-q.x,b.y-q.y)<12))continue;
+  slots.push(q);
+ }
+ for(const q of slots){
+  const vertical=base.filter(p=>Math.abs(p.x-q.x)<=8&&Math.abs(Math.abs(p.y-q.y)-lattice.py)<=8);
+  const horizontal=base.filter(p=>Math.abs(p.y-q.y)<=8&&Math.abs(Math.abs(p.x-q.x)-lattice.px)<=8);
+  if(!vertical.length||!horizontal.length)continue;
+  const x=blockMedian(vertical.map(p=>p.x)),y=blockMedian(horizontal.map(p=>p.y));
+  let evidence=0,high=0,votes=0;
+  for(let yy=Math.max(minY,Math.round(y/2)-2);yy<=Math.min(maxY,Math.round(y/2)+2);yy++)for(let xx=Math.max(0,Math.round(x/2)-2);xx<=Math.min(w-1,Math.round(x/2)+2);xx++){
+   const i=yy*w+xx;const v=normalMap.sum[i]/2;
+   if(v>evidence){evidence=v;high=normalMap.max[i];votes=normalMap.count[i];}
+  }
+  // Distinctive surviving patches plus two-direction lattice support.
+  if(evidence>=.30&&high>=.89&&votes>=2&&!chosen.some(p=>sameCell(p,{x,y}))){
+   const confident=evidence>=.42&&high>=.92&&votes>=3;
+   chosen.push({x,y,type:'normal',active:confident,candidate:!confident,score:evidence,max:high,votes});
+  }
+ }
  return chosen;
 }
 
@@ -588,17 +691,10 @@ async function snapSelectedBlock(force=false){
  try{
   const models=(await getBlockModels()).filter(m=>m.type===type);const gr=getBlockEdgeSource(source).gr;
   if(id!==blockSnapRequest||source!==img||!blockEditing||blockItems[index]!==b||blockSelected!==index||b.x!==x||b.y!==y||b.type!==type||blockPointer!==null)return;
-  const occupied=p=>blockItems.some(q=>q!==b&&Math.hypot(p.x-q.x,p.y-q.y)<45);
-  let best=null;
-  for(const m of models){const p=edgeSearchLocal(gr,m.model,x,y,force?9:5);if(Math.hypot(p.x-x,p.y-y)<= (force?20:13)&&!occupied(p)&&(!best||p.score>best.score))best=p;}
-  let accepted=best&&best.score>=.62?{...best,label:'画像に吸着'}:null;
-  const proposals=[];
-  for(const q of blockItems){if(q===b||q.candidate||q.active===false)continue;for(const [dx,dy] of [[88,0],[-88,0],[0,88],[0,-88]]){const p={x:q.x+dx,y:q.y+dy};if(Math.hypot(p.x-x,p.y-y)>(force?20:13)||occupied(p))continue;proposals.push(p);}}
-  for(const p of proposals){const supporters=proposals.filter(q=>Math.hypot(q.x-p.x,q.y-p.y)<=4);const q={x:Math.round(supporters.reduce((a,v)=>a+v.x,0)/supporters.length),y:Math.round(supporters.reduce((a,v)=>a+v.y,0)/supporters.length)};
-   const local=models.map(m=>edgeSearchLocal(gr,m.model,q.x,q.y,1)).sort((a,b)=>b.score-a.score)[0];
-   if(!local||local.score< (supporters.length>=2?.37:.53)||Math.hypot(local.x-x,local.y-y)>(force?20:13)||occupied(local))continue;
-   if(!accepted||local.score>=accepted.score-.025)accepted={...local,label:'隣接ブロックに整列'};
-  }
+  blockLiveModels=(await getBlockModels());
+  if(id!==blockSnapRequest||source!==img||!blockEditing||blockItems[index]!==b||blockSelected!==index||b.x!==x||b.y!==y||b.type!==type||blockPointer!==null)return;
+  const grid=blockGridTarget(blockItems,b,x,y,force?32:BLOCK_SNAP_ENTER);
+  const accepted=grid?.kind==='grid'?grid:blockImageTarget(b,x,y,force?32:BLOCK_SNAP_ENTER)||grid;
   if(!accepted){if(force)document.getElementById('blockSnapStatus').textContent='一致する位置を特定できません';return;}
   blockPlace(accepted.x,accepted.y);blockSnapFeedback(index,accepted.label);
  }catch(e){if(id===blockSnapRequest&&force)document.getElementById('blockSnapStatus').textContent='吸着できませんでした';console.warn(e);}
@@ -628,13 +724,13 @@ async function recognizeBlocks(){
   if(token!==blockScanToken||source!==img||!blockEditing)return;
   let added=0;for(const b of found){if(blockItems.some(p=>Math.hypot(p.x-b.x,p.y-b.y)<45))continue;blockItems.push(b);added++;}
   blockSelected=-1;blockAdding=false;syncBlocks();draw();
-  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+'｜部分・輪郭照合 r5。黄色の候補は選択して確定。';
- }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='部分・輪郭照合 r5 エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
+  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+'｜部分・輪郭照合 r6。黄色の候補は選択して確定。';
+ }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='部分・輪郭照合 r6 エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
  finally{if(token===blockScanToken){button.disabled=false;button.textContent='ブロック読み込み';for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;document.getElementById('blockDelete').disabled=blockSelected<0;document.getElementById('blockIndividual').disabled=blockSelected<0;}}
 }
 document.getElementById('blockRead').onclick=recognizeBlocks;
 
-function resetBlocks(){blockEdgeCache=null;for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
+function resetBlocks(){blockEdgeCache=null;blockLiveModels=null;for(const id of ['blockAdd','blockAddK','blockType','blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=false;blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
 
 function blockTrace(x,y,ax,ay,n,maxLen,wall,boxes){
  const eps=1e-7, tie=1e-6, points=[{x,y}]; let dx=ax-x,dy=ay-y,d=Math.hypot(dx,dy);
