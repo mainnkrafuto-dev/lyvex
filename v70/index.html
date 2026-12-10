@@ -191,7 +191,7 @@ html.ios-standalone header { top: 0 !important; }
       <button id="autoMarkerSelect">キャラを選択</button>
       <button id="blockEdit">ブロック</button>
     </div>
-    <div id="blockPanel" hidden><div class="block-row"><button id="blockAdd">追加</button><button id="blockDelete">削除</button><button id="blockEnable">判定 ON</button><button id="blockDone">完了</button></div><div id="blockInfo"></div><div class="block-row"><button id="blockLeft">←</button><button id="blockUp">↑</button><button id="blockDown">↓</button><button id="blockRight">→</button></div></div>
+    <div id="blockPanel" hidden><div class="block-row"><button id="blockAdd">追加</button><button id="blockDelete">削除</button><button id="blockEnable">判定 ON</button><button id="blockDone">完了</button></div><div class="block-row" style="grid-template-columns:2fr 1fr 1fr"><button id="blockRead">ブロック読み込み</button><button id="blockType">通常</button><button id="blockIndividual">個別 ON</button></div><div id="blockInfo"></div><div class="block-row"><button id="blockLeft">←</button><button id="blockUp">↑</button><button id="blockDown">↓</button><button id="blockRight">→</button></div></div>
     <div class="controls">
       <div class="control control-full">
         <div class="top"><span>角度調整</span></div>
@@ -251,12 +251,13 @@ const TOUCH_OFFSET_CSS=126;
 
 const BLOCK_FACE=84*BASE_W/709, BLOCK_HALF_X=77.5*BASE_W/709, BLOCK_HALF_Y=77.5;
 // The crop is anchored at (354,720) in the 709×1536 calibration capture.
-let blockItems=[],blockEditing=false,blockEnabled=true,blockSelected=-1,blockPointer=null;
-const blockImage=new Image();
-blockImage.src='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAsICAoIBwsKCQoNDAsNERwSEQ8PESIZGhQcKSQrKigkJyctMkA3LTA9MCcnOEw5PUNFSElIKzZPVU5GVEBHSEX/2wBDAQwNDREPESESEiFFLicuRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUX/wAARCAA4ADgDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAAQCAwUGAf/EACsQAAIBAwQBAgUFAQAAAAAAAAECAwAEEQUSITFBUXEGEyIyYRQVI1KBkf/EABcBAQEBAQAAAAAAAAAAAAAAAAABAgP/xAAZEQEBAQADAAAAAAAAAAAAAAAAARECEjH/2gAMAwEAAhEDEQA/AMfTVtp42urpBcSFiqQnoD8fmujtdG067jU/oIkYjO0r1XPfD8YjhjmfAU5+o+Oa259WbIjtTtAOdx7NdZxjHh39g0z5mz9FFkc/bQ+iaSU4soQfapafqC3WEdgtx0Qem9qfSISDbyGU4IpkVjP8P6Y5O61QAdFapuNP0ayjDvaxsSPpTHJprUviC209ngQCW4HHHIX3rn2mMx+a5Ls1XIM+/SNN11bosW3H0oMAj0oqeohRazeuOqKYYLRh+0wK7EKMnH+0ysn2Mp4xiqLOFJ9OhXOTjqrwkdvF/I2yFRzns+1UN29tJdSDY20pglv6j1rZg+IrSa6eyiuD8/G0TnpjXC3utT3IMURMMHlF7b3NJwh3nCx/dUHSahorWl0yuSAxzk1UP4kwpyRWtBOjWKW9/KZABw57X/ayp4GiuCB9SH7WHRFVGfePut5AOiv/ACijUE2xvjyvNFZqxG1uxbW6OxOAvAHmlLzUJLsl5cIqjhfApNt0mG5CqMYphXhe3ZSu+XznoVREPvAIIwaYE0cYBjwSTg0izjwMfgVKNo41w+S1A58+RnDyylUXkAGmZNf2xCKJN4HOTWQQ03XXn0FXRPFbKCo3P/Zh17Cgcubg3KFgrLx9porOa/a4djvdpfJI7oqUIyXc0bsgAKg4qpbudHLKe/GKKK57WlxvmPPy8Z7x5qp7uUt9KgD0Ioop2pjwXVwW5PHp4qYufLxlmHXPFFFNoth1K5D7VCorcYUYoooqy1H/2Q==';
+let blockItems=[],blockEditing=false,blockEnabled=true,blockSelected=-1,blockPointer=null,blockNextType="normal",blockScanToken=0;
+const blockImage=new Image(),karakuriImage=new Image();
+blockImage.src='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5Ojf/2wBDAQoKCg0MDRoPDxo3JR8lNzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzf/wAARCAAqACoDASIAAhEBAxEB/8QAGQAAAwEBAQAAAAAAAAAAAAAAAgUGBAMB/8QAMBAAAgEDAgQDBwQDAAAAAAAAAQIDAAQRBSESEzFRIkFxFBUjMkJhgQYzsdFSocH/xAAXAQEBAQEAAAAAAAAAAAAAAAAAAQMC/8QAGBEBAQEBAQAAAAAAAAAAAAAAAAEREgL/2gAMAwEAAhEDEQA/AFX6bjiu40drSK4lc5medcgDOwX8VWjRtICEixtTIMZQxjIqO0W7ez0+19nXDSR+Jz9PpWy1vpYZefEx52TnO/F9jW88xwqH0fSVQr7utiRtxCIVmn0PSokaeXT7cKhyW4AABTDTLxLi0W4kjMYZCTF1JI/x7iofVdW1O+u2jmVo4FfwwDoB3J8zTID1f3fcDk2thDFDn9wIAzf1UjJqFxG7Rh8hSRkjfaqSWcIu57Zz0FSVwc3EpwfnP80skFNa27S2NoUlwFQZxXS71KHTPEyCWdt1i4vCPux/5SWLVXtYUityDMVA8XRfx3rC8khlJkD5YZLkdTVDA6xqNzqcV5z29pU+Dh2CjsB5CrK7YahbrLK8Ud9w+JU2WX07GoGG5VBhF+IDu2P9Ua6gbeYSu7yP0C52FA7nRjEWbIK9xj8VNz8XOk2+o/zTRtSvLpHkuUjWNsYOcMfQefrS193Y8anfvUqxha8gTJ4/iL1yO1G2oR3QDtNh8ANxbUrnA5z7fUaAAdhWfdXDQ3qQ/LKAW6kb5oY7+2DZ3LDzYbUtwOwr3A7CndMM5LzmMry3Sx/jjJFdT7H5Tykdwo/uk+B2Fb4wOWu3kKdaY//Z';
+karakuriImage.src='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5Ojf/2wBDAQoKCg0MDRoPDxo3JR8lNzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzf/wAARCAAqACoDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAwUCBAYAAf/EAC0QAAIBBAEDAgQGAwAAAAAAAAECAwAEBREhEhMxIkEGFDJhFUJRcaHBU4GR/8QAGQEAAwEBAQAAAAAAAAAAAAAAAQIDAAQF/8QAHhEAAgICAgMAAAAAAAAAAAAAAAECEQMSE1EUITH/2gAMAwEAAhEDEQA/AF+Iv7bN3t7eC1EwBCQi4XhEA54+53R7LHtlLNLmNbC3SQ+iPsbbz7moS7x63sUQWOVFjUca47KfzXnwvdCPGWwJ51/FPN0h8EFJ0xk/w0wjLddlofmFtr+6oPiY4WO/k5CfG4SKc3OXPY7fSOn7e9LJLlE9eh9jup7s6lgh0JJ5Y2xc11BaxQzW7FkeNdEFT7GncXxZipIkk65V6lB0Y/G6zcd20OMuAPzyOV+/PvS3K2ajKXgBQATvwNgfUas3Xw8+UU2a3LzxT53IROdMJABs8cRqP6pNh7mAWkKvMi6HKlgDRMvfxW2Yyk6r1TPOVi9wvpXZpPcXk7OO7JG2x/iUb/3QlHZFceR43ZpDfx9JCTxAj26hVWW7jk8zxg/Zt1nkm9Z6li4PHp81L8TnjYhILYDwdxA0nEuyvlPoY3KqMUHUg9Ty6I/ShX6s99cN3RzKx+gfqa8uchHc48wuI1cAlBGvT+41UJI2aRmDkgkndOzmb9ibMZaZ8lddlU7TSEjY2f8AtURkLkqFcIyjwCPFRk5lcnk9RrqS2GgpyMxKnsx+nxXSZSeTW4oxrxrfFCrq2zNQeLKSxjpW3i9+TsmniTY8op+YkHHjoNZura/SP2opsDR//9k=';
 const blockPanel=document.getElementById('blockPanel'),blockEdit=document.getElementById('blockEdit'),blockEnable=document.getElementById('blockEnable');
-function blockBoxes(){return blockEnabled?blockItems.map(b=>({l:b.x-BLOCK_HALF_X,r:b.x+BLOCK_HALF_X,t:b.y-BLOCK_HALF_Y,b:b.y+BLOCK_HALF_Y})):[];}
-function blockActive(){return blockEnabled&&blockItems.length>0;}
+function blockBoxes(){return blockEnabled?blockItems.filter(b=>b.active!==false).map(b=>({l:b.x-BLOCK_HALF_X,r:b.x+BLOCK_HALF_X,t:b.y-BLOCK_HALF_Y,b:b.y+BLOCK_HALF_Y})):[];}
+function blockActive(){return blockEnabled&&blockItems.some(b=>b.active!==false);}
 function syncBlocks(){
  blockPanel.hidden=!blockEditing;
  blockEdit.classList.toggle('primary',blockEditing);
@@ -265,6 +266,7 @@ function syncBlocks(){
  blockEnable.classList.toggle('primary',blockEnabled);
  document.getElementById('blockInfo').textContent=blockItems.length+'個｜追加 → 画面をタップ／指で位置調整 → 完了（矢印で1px補正）';
  document.getElementById('blockDelete').disabled=blockSelected<0;
+ const sel=blockItems[blockSelected];document.getElementById('blockType').textContent=(sel?.type||blockNextType)==='karakuri'?'からくり':'通常';document.getElementById('blockIndividual').textContent='個別 '+(sel?.active===false?'OFF':'ON');document.getElementById('blockIndividual').disabled=!sel;
 }
 function drawBlocks(){
  if(!blockEditing)return;
@@ -272,9 +274,10 @@ function drawBlocks(){
  blockItems.forEach((b,i)=>{
   const x=b.x-BLOCK_FACE/2,y=b.y-42;
   ctx.globalAlpha=.55;
-  if(blockImage.complete&&blockImage.naturalWidth)ctx.drawImage(blockImage,x,y,BLOCK_FACE,84);
+  const sprite=b.type==='karakuri'?karakuriImage:blockImage;
+  if(sprite.complete&&sprite.naturalWidth)ctx.drawImage(sprite,x,y,BLOCK_FACE,84);
   else{ctx.fillStyle='#657184';ctx.fillRect(x,y,BLOCK_FACE,84);ctx.strokeStyle='#d0d7e2';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+BLOCK_FACE,y+84);ctx.moveTo(x+BLOCK_FACE,y);ctx.lineTo(x,y+84);ctx.stroke();}
-  ctx.globalAlpha=1;ctx.lineWidth=2;ctx.strokeStyle=i===blockSelected?'#ffcf79':'#79d6ff';ctx.strokeRect(x,y,BLOCK_FACE,84);
+  ctx.globalAlpha=1;ctx.lineWidth=2;ctx.strokeStyle=i===blockSelected?'#ffcf79':b.active===false?'#8b9099':b.type==='karakuri'?'#f2a18f':'#79d6ff';ctx.strokeRect(x,y,BLOCK_FACE,84);
   if(i===blockSelected){ctx.beginPath();ctx.moveTo(b.x-7,b.y);ctx.lineTo(b.x+7,b.y);ctx.moveTo(b.x,b.y-7);ctx.lineTo(b.x,b.y+7);ctx.stroke();}
  });ctx.restore();
 }
@@ -284,7 +287,7 @@ function blockDown(e,p){
  if(!blockEditing)return false;
  if(blockPointer!==null)return true;
  if(blockAdding){
-  blockItems.push({x:p.x,y:p.y-getTouchOffsetY()});blockSelected=blockItems.length-1;blockAdding=false;
+  blockItems.push({x:p.x,y:p.y-getTouchOffsetY(),type:blockNextType,active:true});blockSelected=blockItems.length-1;blockAdding=false;
   blockDragOffset={x:0,y:-getTouchOffsetY()};blockPlace(p.x+blockDragOffset.x,p.y+blockDragOffset.y);
  }else{
   let best=-1,dist=Infinity;blockItems.forEach((b,i)=>{let d=Math.hypot(b.x-p.x,b.y-p.y);if(d<dist&&d<65){best=i;dist=d;}});
@@ -303,8 +306,74 @@ document.getElementById('blockAdd').onclick=()=>{blockAdding=true;blockSelected=
 document.getElementById('blockDelete').onclick=()=>{if(blockSelected>=0)blockItems.splice(blockSelected,1);blockSelected=-1;syncBlocks();draw();};
 blockEnable.onclick=()=>{blockEnabled=!blockEnabled;syncBlocks();draw();};
 document.getElementById('blockDone').onclick=blockFinish;
+document.getElementById('blockType').onclick=()=>{const b=blockItems[blockSelected];const t=(b?.type||blockNextType)==='karakuri'?'normal':'karakuri';blockNextType=t;if(b)b.type=t;syncBlocks();draw();};
+document.getElementById('blockIndividual').onclick=()=>{const b=blockItems[blockSelected];if(b){b.active=b.active===false;syncBlocks();draw();}};
 for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]])document.getElementById(id).onclick=()=>{const b=blockItems[blockSelected];if(b){blockPlace(b.x+dx,b.y+dy);draw();}};
-function resetBlocks(){blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;blockPointer=null;blockEnabled=true;syncBlocks();}
+
+/* Template recognition. Work from the original screenshot, never from drawn guides.
+   Upper face patches tolerate bottom HUD/laser occlusion. Color rejects lookalike panels.
+   The measured collision geometry is deliberately not changed by recognition. */
+function blockTemplate(sprite,type){
+ const isK=type==='karakuri',c=document.createElement('canvas');c.width=isK?16:18;c.height=isK?11:12;
+ const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(sprite,isK?4:3,isK?3.5:3,isK?32:36,isK?22:24,0,0,c.width,c.height);
+ const raw=q.getImageData(0,0,c.width,c.height).data,n=c.width*c.height;
+ const means=[0,0,0];for(let i=0;i<n;i++)for(let k=0;k<3;k++)means[k]+=raw[i*4+k]/n;
+ const data=new Float32Array(n*3);let energy=0;
+ for(let i=0;i<n;i++)for(let k=0;k<3;k++){const v=raw[i*4+k]-means[k];data[i*3+k]=v;energy+=v*v;}
+ return {type,w:c.width,h:c.height,n,data,energy,anchorX:isK?34:36,anchorY:isK?35:36,threshold:isK?.72:.77};
+}
+function scanBlockPixels(raw,width,height,templates){
+ const out=[],scaleX=BASE_W/width,scaleY=BASE_H/height;
+ for(const t of templates){
+  const tw=t.w,th=t.h,n=t.n;
+  const score=(x,y)=>{
+   if(x<0||y<0||x+tw>width||y+th>height)return -1;
+   let rb=0;for(let j=2;j<9;j++)for(let i=(tw>>1)-3;i<=(tw>>1)+3;i++){const p=((y+j)*width+x+i)*4;rb+=raw[p]-raw[p+2];}
+   if(t.type==='karakuri'?rb<16*49:rb>-10*49)return -1;
+   let sr=0,sg=0,sb=0,sq=0,dot=0,ti=0;
+   for(let j=0;j<th;j++){let p=((y+j)*width+x)*4;for(let i=0;i<tw;i++,p+=4){
+    const r=raw[p],g=raw[p+1],b=raw[p+2];sr+=r;sg+=g;sb+=b;sq+=r*r+g*g+b*b;
+    dot+=r*t.data[ti++]+g*t.data[ti++]+b*t.data[ti++];
+   }}
+   const energy=sq-(sr*sr+sg*sg+sb*sb)/n;return energy>1?dot/Math.sqrt(energy*t.energy):-1;
+  };
+  const cand=[];
+  for(let y=35;y<=Math.min(257,height-th);y++)for(let x=0;x<=width-tw;x++){
+   const v=score(x,y);if(v>=t.threshold)cand.push({x,y,v});
+  }
+  cand.sort((a,b)=>b.v-a.v);
+  const accepted=[];
+  for(const c of cand){
+   if(accepted.some(p=>Math.hypot(p.x-c.x,p.y-c.y)<10))continue;accepted.push(c);
+   // Quadratic interpolation around the best quarter-resolution sample.
+   const sub=(a,b,z)=>{const den=a-2*b+z;return a>=0&&z>=0&&den<-.0001?Math.max(-.5,Math.min(.5,.5*(a-z)/den)):0;};
+   const sx=sub(score(c.x-1,c.y),c.v,score(c.x+1,c.y)),sy=sub(score(c.x,c.y-1),c.v,score(c.x,c.y+1));
+   out.push({x:(c.x+sx)*scaleX+t.anchorX,y:(c.y+sy)*scaleY+t.anchorY,type:t.type,active:true,score:c.v});
+  }
+ }
+ out.sort((a,b)=>b.score-a.score);
+ const chosen=[];for(const b of out){if(b.y+BLOCK_HALF_Y<WALL.T||b.y-BLOCK_HALF_Y>WALL.B)continue;if(chosen.some(p=>Math.hypot(p.x-b.x,p.y-b.y)<45))continue;chosen.push(b);}
+ return chosen;
+}
+async function recognizeBlocks(){
+ if(!img||!blockEditing)return;
+ const token=++blockScanToken,source=img,button=document.getElementById('blockRead');
+ button.disabled=true;button.textContent='認識中…';
+ try{
+  await Promise.all([blockImage,karakuriImage].map(i=>i.decode?i.decode():Promise.resolve()));
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  if(token!==blockScanToken||source!==img)return;
+  const c=document.createElement('canvas');c.width=178;c.height=384;const q=c.getContext('2d',{willReadFrequently:true});q.imageSmoothingQuality='high';q.drawImage(source,0,0,c.width,c.height);
+  const found=scanBlockPixels(q.getImageData(0,0,c.width,c.height).data,c.width,c.height,[blockTemplate(blockImage,'normal'),blockTemplate(karakuriImage,'karakuri')]);
+  let added=0;for(const b of found){if(blockItems.some(p=>Math.hypot(p.x-b.x,p.y-b.y)<45))continue;blockItems.push(b);added++;}
+  blockSelected=-1;blockAdding=false;syncBlocks();draw();
+  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal').length+'個・からくり '+found.filter(b=>b.type==='karakuri').length+'個を認識（追加 '+added+'個）。隠れたブロックは手動追加。';
+ }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='認識できませんでした。手動追加は利用できます。';console.error(e);}
+ finally{if(token===blockScanToken){button.disabled=false;button.textContent='ブロック読み込み';}}
+}
+document.getElementById('blockRead').onclick=recognizeBlocks;
+
+function resetBlocks(){blockScanToken++;document.getElementById("blockRead").disabled=false;document.getElementById("blockRead").textContent="ブロック読み込み";blockNextType="normal";blockItems=[];blockSelected=-1;blockEditing=false;blockAdding=false;blockPointer=null;blockEnabled=true;syncBlocks();}
 
 function blockTrace(x,y,ax,ay,n,maxLen,wall,boxes){
  const eps=1e-7, tie=1e-6, points=[{x,y}]; let dx=ax-x,dy=ay-y,d=Math.hypot(dx,dy);
