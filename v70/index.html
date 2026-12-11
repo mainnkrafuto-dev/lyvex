@@ -306,7 +306,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 コンパクト操作・順位補正 r12</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 手動順位補正 r13</span></div>
 </header>
 
 <div id="wrap">
@@ -392,7 +392,7 @@ let showWalls=true;
 let locked=false;
 let manualAdjustMode=false;
 let touchPreview=null;
-let characters=[]; let selectedCharacter=-1,manualRankLabel=null,manualRankDrag=null;
+let characters=[]; let selectedCharacter=-1,manualRankLabel=null;
 let showAutoMarkers=true;
 let showCorridor=false;
 const TOUCH_OFFSET_CSS=126;
@@ -1427,7 +1427,6 @@ function down(e){
   e.preventDefault();
   const p=posFromEvent(e);
   if(blockDown(e,p))return;
-  if(manualRankLabel&&manualAdjustMode){manualRankDrag={x:p.x,y:p.y,bx:ball.x,by:ball.y};dragging='rank-manual';cv.setPointerCapture?.(e.pointerId);return;}
   const d=Math.hypot(p.x-ball.x,p.y-ball.y);
   // 位置固定後は画面のどこからでも操作可能。
   // 最初にタップした点を「擬似的なキャラクター中心」として固定し、
@@ -1464,7 +1463,6 @@ function move(e){
   if(!dragging)return;
   e.preventDefault();
   const p=posFromEvent(e);
-  if(dragging==='rank-manual'&&manualRankDrag){ball.x=Math.max(WALL.L,Math.min(WALL.R,manualRankDrag.bx+p.x-manualRankDrag.x));ball.y=Math.max(WALL.T,Math.min(WALL.B,manualRankDrag.by+p.y-manualRankDrag.y));draw();return;}
   if(dragging==='ball'){
     // キャラクター中心は壁の内側ならどこでも置ける。円の半径分まで内側へ制限しない。
     ball.x=Math.max(WALL.L,Math.min(WALL.R,p.x));
@@ -1491,7 +1489,7 @@ function move(e){
   }
   draw();
 }
-function up(e){if(blockEditing){blockUp(e);return;}dragging=null;manualRankDrag=null;draw()}
+function up(e){if(blockEditing){blockUp(e);return;}dragging=null;draw()}
 
 cv.addEventListener('pointerdown',down);
 cv.addEventListener('pointermove',move);
@@ -1513,7 +1511,7 @@ file.addEventListener('change',e=>{
     buildRankIconUrls();
     selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';
     // スクショは常にゲーム画面の基準比率へ描画。壁座標は710x1536基準で固定。
-    locked=false;manualAdjustMode=false;manualRankLabel=null;manualRankDrag=null;characters=[];selectedCharacter=-1;
+    locked=false;manualAdjustMode=false;manualRankLabel=null;characters=[];selectedCharacter=-1;
     dragging=null;
     touchPreview=null;
     lockBtn.textContent='手動調整';
@@ -1557,7 +1555,7 @@ const autoMarkerSelect=document.getElementById('autoMarkerSelect');
 let selectingAutoMarker=false;
 autoMarkerSelect.onclick=()=>{
  if(!characters.length){setStatus('自動認識マーカーがありません');return;}
- manualRankLabel=null;manualRankDrag=null;selectingAutoMarker=true;manualAdjustMode=false;locked=false;selectedCharacter=-1;dragging=null;updateRankProgress(characters.map(c=>c.label),rankProgress.dataset.finished==='true');
+ manualRankLabel=null;selectingAutoMarker=true;manualAdjustMode=false;locked=false;selectedCharacter=-1;dragging=null;updateRankProgress(characters.map(c=>c.label),rankProgress.dataset.finished==='true');
   syncSelectedRankTile();
  showAutoMarkers=true;autoMarkerToggle.textContent='円表示 ON';
  autoMarkerSelect.textContent='選択中';
@@ -1850,10 +1848,21 @@ function buildRankIconUrls(){
    rankIconUrls.push(off.toDataURL('image/jpeg',0.83));
  }
 }
+// Native 710px-scale red glyph masks extracted from clean visible in-game labels.
+// Independent of the normalized recognition templates: keep each glyph's actual aspect ratio.
+const manualRankStamps={"1st":[46,25,"01f0000000001fc000000007ff000000063ffc00000038fff0000001e1ffc000000f807f0000007e01fc07fc03ff07f07fff1ffc1fc1fffcfff07e0ffffbffc0f83f0fcffe03e0ff1f0fe00f81fe181f003e03fe007c00f807fe01f003e007fc07c00f800ff81f003e000ff07c00f8001fe1f003e0603f87c00f81f0fe1fb03e03fff83fc0f807ffe0fe03e007fe03f0"],"2nd":[60,26,"03f80000000007e0ffe000000000fe1fff000000000fe3fff800000000fe7fffc00000000fefc3fc00000000fee01fc00000000fe801fc7c3f0001fe001fcffff800ffe003f8ffffc03ffe003f8ffffc07ffe007f0ffffc1fe7e007e0ff1fc1fc7e00fe0fe0fc3f87e01fc0fe0fc7f07e01f80fe0fc7e07e03f007c0fc7e07e07e007c0fc7e07e0fc007c0fc7e07e1f8007c0fc7e07e1f0f87c4fc7e07e3fffc7ccfc7f1fe7fffc7ccfc7ffffffffc7cc7c3ffffffff87c0781fffe7fff0380300fc1c"],"3rd":[54,26,"01f000000000003ff00000000fe1fff00000003f8fffc0000000fe7fff80000003fbf0fe0000000fee03fc0000003f800fe0f86001fe003f87f7c01ff801fc1fff01ffe00fe07ffc1fff80ff01fff1fffc07fc07ffcff3f01ffc1fc03f0fc03ff87f01fc3f000ff1fc07e07c001fc7e03f01f0007f1f80fc07c000fc3e03f01f0007f0f80fc07c003fc3e03f01f001fe0f80fe0fc01ff03e01ffff83ff00f807ffff3ff003e00ffffbfc0007001fe3c0"],"4th":[53,26,"0020000000000003f000007c00003f800007f00001fc00183f80001fc001c1fc0000fe001e0fe0000ff001f07f00007ff01f83f80007ff81ffdfc7f03ffc0ffefeff81ffe0fff3fffe1fbf0fff9ffff0fdf83ff8ffff8fcfc07e07f1fc7c3e03f03f07e7e1f01f81f83f3e0f80fccfc1f9f0ff07e67e0fdf8ffc3f73e07effffe1f99f03ffffff0f80f80ffffff87e07c07dffffc3f23e03e003f00ff1f01f000f007f0f80f8007801f07c0780"]};
 const rankStampCache=new Map();
-function drawManualRankStamp(label,x,y){let stamp=rankStampCache.get(label);if(!stamp){stamp=document.createElement('canvas');stamp.width=52;stamp.height=32;const g=stamp.getContext('2d'),bits=rankMaskBits(label);for(let j=0;j<28;j++)for(let i=0;i<48;i++)if(bits[j*48+i]){g.fillStyle='#fff';g.fillRect(i+1,j+1,3,3);}for(let j=0;j<28;j++)for(let i=0;i<48;i++)if(bits[j*48+i]){g.fillStyle='#e42f39';g.fillRect(i+2,j+2,1,1);}rankStampCache.set(label,stamp);}ctx.save();ctx.globalAlpha=.68;ctx.drawImage(stamp,x-36,y-21,72,42);ctx.restore();}
-function beginManualRank(label){if(!img)return;if(manualRankLabel===label){commitManualRank();return;}manualRankLabel=label;manualRankDrag=null;selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';selectedCharacter=-1;locked=false;manualAdjustMode=true;dragging=null;ball.x=(WALL.L+WALL.R)/2;ball.y=(WALL.T+WALL.B)/2;lockBtn.textContent='位置確定';lockBtn.classList.remove('locked');updateRankProgress(characters.map(c=>c.label),true);setStatus(label+' の順位表示を重ねて位置確定');draw();}
-function commitManualRank(){const label=manualRankLabel;if(!label)return;const c={label,x:ball.x,y:ball.y,score:null,source:'手動補正'};characters=characters.filter(q=>q.label!==label).concat(c).sort((a,b)=>RANK_LABELS.indexOf(a.label)-RANK_LABELS.indexOf(b.label));manualRankLabel=null;manualRankDrag=null;updateRankProgress(characters.map(q=>q.label),true);selectRankCard(label);}
+function buildManualRankStamp(label){
+ const [w,h,hex]=manualRankStamps[label],pad=3,stamp=document.createElement('canvas');stamp.width=w+pad*2;stamp.height=h+pad*2;
+ const g=stamp.getContext('2d'),bit=i=>(parseInt(hex[Math.floor(i/4)],16)>>(3-i%4))&1;
+ // Reconstruct the white outline on the native pixel grid, without stretching the glyph.
+ g.fillStyle='#fff';for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(bit(y*w+x))for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(dx*dx+dy*dy<=5)g.fillRect(x+pad+dx,y+pad+dy,1,1);
+ g.fillStyle='#d72830';for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(bit(y*w+x))g.fillRect(x+pad,y+pad,1,1);
+ return stamp;
+}
+function drawManualRankStamp(label,x,y){let stamp=rankStampCache.get(label);if(!stamp){stamp=buildManualRankStamp(label);rankStampCache.set(label,stamp);}ctx.save();ctx.globalAlpha=.65;ctx.drawImage(stamp,x-stamp.width/2,y-stamp.height/2);ctx.restore();}
+function beginManualRank(label){if(!img)return;if(manualRankLabel===label){commitManualRank();return;}manualRankLabel=label;selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';selectedCharacter=-1;locked=false;manualAdjustMode=true;dragging=null;ball.x=(WALL.L+WALL.R)/2;ball.y=(WALL.T+WALL.B)/2;lockBtn.textContent='位置確定';lockBtn.classList.remove('locked');updateRankProgress(characters.map(c=>c.label),true);setStatus(label+' の順位表示を重ねて位置確定');draw();}
+function commitManualRank(){const label=manualRankLabel;if(!label)return;const c={label,x:ball.x,y:ball.y,score:null,source:'手動補正'};characters=characters.filter(q=>q.label!==label).concat(c).sort((a,b)=>RANK_LABELS.indexOf(a.label)-RANK_LABELS.indexOf(b.label));manualRankLabel=null;updateRankProgress(characters.map(q=>q.label),true);selectRankCard(label);}
 function syncSelectedRankTile(){
  const label=selectedCharacter>=0?characters[selectedCharacter]?.label:null;
  for(const tile of rankProgress.querySelectorAll('.rank-tile')){
@@ -1865,7 +1874,7 @@ function syncSelectedRankTile(){
 function selectRankCard(label){
  const index=characters.findIndex(c=>c.label===label);
  if(index<0){if(rankProgress.dataset.finished==='true')beginManualRank(label);else setStatus(label+' はまだ認識されていません');return;}
- const hadManual=!!manualRankLabel;manualRankLabel=null;manualRankDrag=null;const c=characters[index];
+ const hadManual=!!manualRankLabel;manualRankLabel=null;const c=characters[index];
  selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';
  selectedCharacter=index;ball.x=c.x;ball.y=c.y;locked=true;manualAdjustMode=false;
  dragging=null;aim.x=ball.x;aim.y=ball.y-200;pullPoint.x=ball.x;pullPoint.y=ball.y+200;
