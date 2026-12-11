@@ -566,7 +566,7 @@ function blockHit(p){
  blockItems.forEach((b,i)=>{const dx=Math.abs(b.x-p.x),dy=Math.abs(b.y-p.y),d=Math.hypot(dx,dy);if(dx<=BLOCK_FACE/2+8&&dy<=50&&d<dist){best=i;dist=d;}});
  return best;
 }
-function blockCharacterHit(p,hit){if(blockDeleteMode||!showAutoMarkers)return null;let best=null,dist=Infinity;for(const c of characters){const d=Math.hypot(p.x-c.x,p.y-c.y),onRing=Math.abs(d-ball.r)<=14, onLabel=Math.abs(p.x-c.x)<=38&&Math.abs(p.y-(c.y-ball.r-9))<=12;if((hit<0?d<=ball.r+12||onLabel:onRing||onLabel)&&d<dist){best=c.label;dist=d;}}return best;}
+function blockCharacterHit(p,hit){if(blockDeleteMode)return null;let best=null,dist=Infinity;for(const c of characters){const d=Math.hypot(p.x-c.x,p.y-c.y),onRing=Math.abs(d-ball.r)<=14, onLabel=Math.abs(p.x-c.x)<=38&&Math.abs(p.y-(c.y-ball.r-9))<=12;if((hit<0?d<=ball.r+12||onLabel:onRing||onLabel)&&d<dist){best=c.label;dist=d;}}return best;}
 function blockDown(e,p){
  if(!blockEditing)return false;
  if(blockPointer!==null)return true;
@@ -1181,7 +1181,7 @@ function draw(){
   }
 
   if(blockEditing)drawBlocks();
-  if(showAutoMarkers && characters.length){characters.forEach((c,i)=>{ctx.save();ctx.strokeStyle=i===selectedCharacter?'#fff36a':'#46dfff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.x,c.y,ball.r,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.fillText(c.label,c.x,c.y-ball.r-9);ctx.restore();});}
+  if((blockEditing||showAutoMarkers) && characters.length){characters.forEach((c,i)=>{ctx.save();ctx.strokeStyle=i===selectedCharacter?'#fff36a':'#46dfff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.x,c.y,ball.r,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';ctx.textAlign='center';ctx.fillText(c.label,c.x,c.y-ball.r-9);ctx.restore();});}
   if(!blockEditing){drawBlockBoundaries();if(locked) drawGuide();
   if(!locked && manualAdjustMode) drawPlacementUI();}
 }
@@ -1740,7 +1740,7 @@ async function detectRedRanks(image,missing,ocrPositions=[],ocrBoxes=[]){
   const runner=viable[1]||{score:0};
   const margin=chosen.score-runner.score;
   const accepted=localBox?(chosen.score>=0.59&&Math.hypot((chosen.x+chosen.w/2)/sx-localBox.x,(chosen.y+top+chosen.h/2)/sy-localBox.y)<=19):(chosen.score>=0.62&&margin>=0.035);
-  if(accepted)chosen=refineRankPeak(red,white,W,H,bits,chosen,sx);
+  if(accepted){const fine=refineRankPeak(red,white,W,H,bits,chosen,sx);if(!localBox||Math.hypot((fine.x+fine.w/2)/sx-localBox.x,(fine.y+top+fine.h/2)/sy-localBox.y)<=19)chosen=fine;}
   diagnostics.push({label,denseScore:chosen.dense??null,fullScore:chosen.fullScore||0,partial:chosen.partial||0,partialSide:chosen.partialSide||'-',score:chosen.score,x:chosen.x,y:chosen.y+top,w:chosen.w,h:chosen.h,runner:runner.score,margin,accepted,candidates:viable.slice(0,4).map(c=>({score:c.score,x:c.x,y:c.y+top}))});
   if(accepted)out.push({text:label,score:chosen.score,refined:!!localBox,poly:[[chosen.x,chosen.y+top],[chosen.x+chosen.w,chosen.y+top],[chosen.x+chosen.w,chosen.y+chosen.h+top],[chosen.x,chosen.y+chosen.h+top]]});
  }
@@ -1865,12 +1865,12 @@ function syncSelectedRankTile(){
 function selectRankCard(label){
  const index=characters.findIndex(c=>c.label===label);
  if(index<0){if(rankProgress.dataset.finished==='true')beginManualRank(label);else setStatus(label+' はまだ認識されていません');return;}
- manualRankLabel=null;manualRankDrag=null;const c=characters[index];
+ const hadManual=!!manualRankLabel;manualRankLabel=null;manualRankDrag=null;const c=characters[index];
  selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';
  selectedCharacter=index;ball.x=c.x;ball.y=c.y;locked=true;manualAdjustMode=false;
  dragging=null;aim.x=ball.x;aim.y=ball.y-200;pullPoint.x=ball.x;pullPoint.y=ball.y+200;
  lockBtn.textContent='位置固定中';lockBtn.classList.add('locked');
- syncSelectedRankTile();
+ if(hadManual)updateRankProgress(characters.map(q=>q.label),rankProgress.dataset.finished==='true');else syncSelectedRankTile();
  setStatus(label+' を選択しました');draw();
 }
 function updateRankProgress(found=[],finished=false){
