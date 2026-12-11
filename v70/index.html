@@ -306,7 +306,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 自動順位精密吸着 r19</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 壁判定自動補正 r20</span></div>
 </header>
 
 <div id="wrap">
@@ -362,9 +362,27 @@ html.ios-standalone header { top: 0 !important; }
 </div>
 <script>
 const BASE_W=710, BASE_H=1536;
-// 今回の2枚の実測：壁に接触した「六角形中心」を中心座標として固定。
-// 左下：左壁≈34, 下壁≈1034 / 右上：右壁≈676, 上壁≈296
-const WALL={L:34,R:676,T:296,B:1030};
+// Wall calibration in the existing 710x1536 coordinate system.
+// Reference: 12 Pro Max guide measurements, 1284x2778.
+// Model: width-scaled playfield centered vertically in the source screenshot.
+// Use only the tested aspect-ratio interval (with small rounding tolerance).
+const DEFAULT_WALL=Object.freeze({L:34,R:676,T:296,B:1030});
+const WALL_REFERENCE=Object.freeze({aspect:2778/1284,L:33.52,R:676.48,T:295.92,B:1029.72});
+const WALL={...DEFAULT_WALL};
+function computeWallCalibration(width,height){
+ const aspect=height/width;
+ if(!Number.isFinite(aspect)||width<=0||height<=0||aspect<WALL_REFERENCE.aspect-.002||aspect>2868/1320+.002)
+  return {mode:'fallback',aspect:Number.isFinite(aspect)?aspect:null,wall:{...DEFAULT_WALL}};
+ const k=WALL_REFERENCE.aspect/aspect,center=BASE_H/2;
+ return {mode:'aspect',aspect,wall:{L:WALL_REFERENCE.L,R:WALL_REFERENCE.R,T:center+(WALL_REFERENCE.T-center)*k,B:center+(WALL_REFERENCE.B-center)*k}};
+}
+function calibrateWallsForImage(image){
+ const result=computeWallCalibration(image.naturalWidth,image.naturalHeight);
+ Object.assign(WALL,result.wall);
+ // Keep a single shared wall object, read by both collision engines and overlays.
+ return result;
+}
+let wallCalibration={mode:'fallback',aspect:null,wall:{...DEFAULT_WALL}};
 
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
 const file=document.getElementById('file');
@@ -1008,7 +1026,7 @@ function blockBoundarySegments(boxes,wall){
  return out;
 }
 let blockBoundaryCache={key:'',lines:[]};
-function drawBlockBoundaries(){if(!showWalls||!blockActive())return;const boxes=blockBoxes(),key=JSON.stringify(boxes);if(key!==blockBoundaryCache.key)blockBoundaryCache={key,lines:blockBoundarySegments(boxes,WALL)};const lines=blockBoundaryCache.lines;ctx.save();ctx.strokeStyle='rgba(255,194,119,.94)';ctx.lineWidth=2.5;ctx.setLineDash([]);ctx.beginPath();for(const [x,y,a,b] of lines){ctx.moveTo(x,y);ctx.lineTo(a,b);}ctx.stroke();ctx.restore();}
+function drawBlockBoundaries(){if(!showWalls||!blockActive())return;const boxes=blockBoxes(),key=JSON.stringify([WALL,boxes]);if(key!==blockBoundaryCache.key)blockBoundaryCache={key,lines:blockBoundarySegments(boxes,WALL)};const lines=blockBoundaryCache.lines;ctx.save();ctx.strokeStyle='rgba(255,194,119,.94)';ctx.lineWidth=2.5;ctx.setLineDash([]);ctx.beginPath();for(const [x,y,a,b] of lines){ctx.moveTo(x,y);ctx.lineTo(a,b);}ctx.stroke();ctx.restore();}
 
 
 async function refineRecognizedBlocks(source,found,alive,progress=()=>{}){
@@ -1513,11 +1531,12 @@ file.addEventListener('change',e=>{
     diagnosticSourceFile=f;diagnosticRawOCR=null;diagnosticExportRun=0;window.rankV40Diagnostics=null;
     const existingPanel=document.getElementById('rank-v44-diagnostics');if(existingPanel)existingPanel.remove();
     img=im;
+    wallCalibration=calibrateWallsForImage(im);
     resetBlocks();
     const run=++recognitionRun;
     buildRankIconUrls();
     selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';
-    // スクショは常にゲーム画面の基準比率へ描画。壁座標は710x1536基準で固定。
+    // 描画・認識の基準座標は維持し、壁だけ元画像の縦横比で補正済み。
     locked=false;manualAdjustMode=false;manualRankLabel=null;characters=[];selectedCharacter=-1;
     dragging=null;
     touchPreview=null;
@@ -1825,7 +1844,7 @@ function showRankDiagnostics(data){
  ensureDiagnosticExportUI(panel);
  const old=panel.querySelector('pre');if(old)old.remove();
  const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;word-break:break-word;font-size:12px';
- pre.textContent='処理時間 OCR '+Math.round(data.ocrMs)+'ms / 画像照合 '+Math.round(data.matchMs)+'ms / 精密吸着 '+Math.round(data.magnetMs||0)+'ms / 合計 '+Math.round(data.totalMs)+'ms\n'+(data.error?'画像照合エラー: '+data.error+'\n':'')+RANK_LABELS.map(label=>{
+ pre.textContent='壁判定 '+(data.wallCalibration?.mode==='aspect'?'自動補正':'従来値')+' '+Object.entries(data.wallCalibration?.wall||WALL).map(([k,v])=>k+':'+v.toFixed(2)).join(' / ')+'\n処理時間 OCR '+Math.round(data.ocrMs)+'ms / 画像照合 '+Math.round(data.matchMs)+'ms / 精密吸着 '+Math.round(data.magnetMs||0)+'ms / 合計 '+Math.round(data.totalMs)+'ms\n'+(data.error?'画像照合エラー: '+data.error+'\n':'')+RANK_LABELS.map(label=>{
   const hit=data.shape.find(x=>x.label===label);
   return label+' OCR:'+(data.ocr.includes(label)?'成功':'未検出')+
    ' 画像:'+(hit?hit.score.toFixed(3):'実行不可')+
@@ -2091,7 +2110,7 @@ async function autoRecognize(runId){
     await refineAutoRankPositions(source,found,newShapeLabels,alive,magnetDiagnostics);
     magnetMs+=performance.now()-lastMagnetStart;
     if(!alive())return;
-    window.rankV40Diagnostics={magnet:magnetDiagnostics,magnetMs,ocr:[...ocrLabels],shape:[...local.diagnostics,...shape.diagnostics],final:[...found.keys()],finalCharacters:[...found.values()],error:shape.error,ocrMs,matchMs,totalMs:performance.now()-started};
+    window.rankV40Diagnostics={wallCalibration:{...wallCalibration,wall:{...WALL}},magnet:magnetDiagnostics,magnetMs,ocr:[...ocrLabels],shape:[...local.diagnostics,...shape.diagnostics],final:[...found.keys()],finalCharacters:[...found.values()],error:shape.error,ocrMs,matchMs,totalMs:performance.now()-started};
     diagnosticExportRun=runId;
     showRankDiagnostics(window.rankV40Diagnostics);
     publishRankCharacters(found);
