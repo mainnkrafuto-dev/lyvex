@@ -306,7 +306,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 手動順位補正 r13</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 輪郭順位ガイド r14</span></div>
 </header>
 
 <div id="wrap">
@@ -1189,7 +1189,7 @@ function draw(){
 function drawPlacementUI(){
   ctx.save();
   ctx.strokeStyle=manualAdjustMode?'#ffb84d':'#ff315d'; ctx.lineWidth=4;
-  ctx.fillStyle=manualAdjustMode?'rgba(255,184,77,.13)':'rgba(255,49,93,.10)';
+  ctx.fillStyle=manualRankLabel?'rgba(255,184,77,.025)':manualAdjustMode?'rgba(255,184,77,.13)':'rgba(255,49,93,.10)';
   ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2); ctx.fill(); ctx.stroke();
   ctx.fillStyle=manualAdjustMode?'#ffb84d':'#ff315d';
   ctx.beginPath(); ctx.arc(ball.x,ball.y,4,0,Math.PI*2); ctx.fill();
@@ -1497,17 +1497,21 @@ cv.addEventListener('pointerup',up);
 cv.addEventListener('pointercancel',up);
 cv.addEventListener('lostpointercapture',e=>{if(blockEditing)blockUp(e);});
 
+let imageLoadToken=0;
 file.addEventListener('change',e=>{
   const f=e.target.files?.[0];
   if(!f)return;
-  diagnosticSourceFile=f;diagnosticRawOCR=null;diagnosticExportRun=0;window.rankV40Diagnostics=null;
-  const existingPanel=document.getElementById('rank-v44-diagnostics');if(existingPanel)existingPanel.remove();
+  e.target.value=''; // Re-selecting the same screenshot must fire change again.
+  const loadToken=++imageLoadToken;
   const u=URL.createObjectURL(f);
   const im=new Image();
   im.onload=()=>{
+    if(loadToken!==imageLoadToken){URL.revokeObjectURL(u);return;}
+    diagnosticSourceFile=f;diagnosticRawOCR=null;diagnosticExportRun=0;window.rankV40Diagnostics=null;
+    const existingPanel=document.getElementById('rank-v44-diagnostics');if(existingPanel)existingPanel.remove();
     img=im;
     resetBlocks();
-    recognitionRun++;
+    const run=++recognitionRun;
     buildRankIconUrls();
     selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';
     // スクショは常にゲーム画面の基準比率へ描画。壁座標は710x1536基準で固定。
@@ -1518,11 +1522,12 @@ file.addEventListener('change',e=>{
     lockBtn.classList.remove('locked');
     updateRankProgress();draw();
     URL.revokeObjectURL(u);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>autoRecognize(recognitionRun)));
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(run===recognitionRun)autoRecognize(run);}));
 
   };
   im.onerror=()=>{
     URL.revokeObjectURL(u);
+    if(loadToken!==imageLoadToken)return;
     alert('スクリーンショットを読み込めませんでした。もう一度選択してください。');
   };
   im.src=u;
@@ -1851,16 +1856,43 @@ function buildRankIconUrls(){
 // Native 710px-scale red glyph masks extracted from clean visible in-game labels.
 // Independent of the normalized recognition templates: keep each glyph's actual aspect ratio.
 const manualRankStamps={"1st":[46,25,"01f0000000001fc000000007ff000000063ffc00000038fff0000001e1ffc000000f807f0000007e01fc07fc03ff07f07fff1ffc1fc1fffcfff07e0ffffbffc0f83f0fcffe03e0ff1f0fe00f81fe181f003e03fe007c00f807fe01f003e007fc07c00f800ff81f003e000ff07c00f8001fe1f003e0603f87c00f81f0fe1fb03e03fff83fc0f807ffe0fe03e007fe03f0"],"2nd":[60,26,"03f80000000007e0ffe000000000fe1fff000000000fe3fff800000000fe7fffc00000000fefc3fc00000000fee01fc00000000fe801fc7c3f0001fe001fcffff800ffe003f8ffffc03ffe003f8ffffc07ffe007f0ffffc1fe7e007e0ff1fc1fc7e00fe0fe0fc3f87e01fc0fe0fc7f07e01f80fe0fc7e07e03f007c0fc7e07e07e007c0fc7e07e0fc007c0fc7e07e1f8007c0fc7e07e1f0f87c4fc7e07e3fffc7ccfc7f1fe7fffc7ccfc7ffffffffc7cc7c3ffffffff87c0781fffe7fff0380300fc1c"],"3rd":[54,26,"01f000000000003ff00000000fe1fff00000003f8fffc0000000fe7fff80000003fbf0fe0000000fee03fc0000003f800fe0f86001fe003f87f7c01ff801fc1fff01ffe00fe07ffc1fff80ff01fff1fffc07fc07ffcff3f01ffc1fc03f0fc03ff87f01fc3f000ff1fc07e07c001fc7e03f01f0007f1f80fc07c000fc3e03f01f0007f0f80fc07c003fc3e03f01f001fe0f80fe0fc01ff03e01ffff83ff00f807ffff3ff003e00ffffbfc0007001fe3c0"],"4th":[53,26,"0020000000000003f000007c00003f800007f00001fc00183f80001fc001c1fc0000fe001e0fe0000ff001f07f00007ff01f83f80007ff81ffdfc7f03ffc0ffefeff81ffe0fff3fffe1fbf0fff9ffff0fdf83ff8ffff8fcfc07e07f1fc7c3e03f03f07e7e1f01f81f83f3e0f80fccfc1f9f0ff07e67e0fdf8ffc3f73e07effffe1f99f03ffffff0f80f80ffffff87e07c07dffffc3f23e03e003f00ff1f01f000f007f0f80f8007801f07c0780"]};
+const RANK_GUIDE_STYLE=Object.freeze({pad:3,scale:6,stroke:1.65,halo:3.4,color:'#6fe8ff'});
 const rankStampCache=new Map();
-function buildManualRankStamp(label){
- const [w,h,hex]=manualRankStamps[label],pad=3,stamp=document.createElement('canvas');stamp.width=w+pad*2;stamp.height=h+pad*2;
- const g=stamp.getContext('2d'),bit=i=>(parseInt(hex[Math.floor(i/4)],16)>>(3-i%4))&1;
- // Reconstruct the white outline on the native pixel grid, without stretching the glyph.
- g.fillStyle='#fff';for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(bit(y*w+x))for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(dx*dx+dy*dy<=5)g.fillRect(x+pad+dx,y+pad+dy,1,1);
- g.fillStyle='#d72830';for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(bit(y*w+x))g.fillRect(x+pad,y+pad,1,1);
- return stamp;
+// Extract the half-coverage contour from the native glyph mask. The light
+// separable filter and interpolated crossings avoid stair-stepped pixel borders.
+// Coordinates are native glyph pixel centers; no width/height normalization.
+function rankGuideSegments(w,h,hex,pad=3){
+ const W=w+2*pad,H=h+2*pad,raw=new Float32Array(W*H),tmp=new Float32Array(W*H),field=new Float32Array(W*H);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;raw[(y+pad)*W+x+pad]=(parseInt(hex[Math.floor(i/4)],16)>>(3-i%4))&1;}
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;tmp[i]=.15*raw[i-1]+.7*raw[i]+.15*raw[i+1];}
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;field[i]=.15*tmp[i-W]+.7*tmp[i]+.15*tmp[i+W];}
+ const sample=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy,i=iy*W+ix;return (field[i]*(1-u)+field[i+1]*u)*(1-v)+(field[i+W]*(1-u)+field[i+W+1]*u)*v;};
+ const segments=[],step=.5;
+ for(let y=0;y<H-1;y+=step)for(let x=0;x<W-1;x+=step){
+  const p=[[x,y],[x+step,y],[x+step,y+step],[x,y+step]],v=p.map(([a,b])=>sample(Math.min(W-1.000001,a),Math.min(H-1.000001,b))),cross=[];
+  for(let e=0;e<4;e++){const j=(e+1)%4;if((v[e]>=.5)===(v[j]>=.5))continue;const t=(.5-v[e])/(v[j]-v[e]);cross.push({e,p:[p[e][0]+t*(p[j][0]-p[e][0])+.5,p[e][1]+t*(p[j][1]-p[e][1])+.5]});}
+  if(cross.length===2)segments.push([cross[0].p,cross[1].p]);
+  else if(cross.length===4){const center=sample(x+step/2,y+step/2)>=.5;if(center===(v[0]>=.5))segments.push([cross[0].p,cross[1].p],[cross[2].p,cross[3].p]);else segments.push([cross[0].p,cross[3].p],[cross[1].p,cross[2].p]);}
+ }
+ return segments;
 }
-function drawManualRankStamp(label,x,y){let stamp=rankStampCache.get(label);if(!stamp){stamp=buildManualRankStamp(label);rankStampCache.set(label,stamp);}ctx.save();ctx.globalAlpha=.65;ctx.drawImage(stamp,x-stamp.width/2,y-stamp.height/2);ctx.restore();}
+function buildManualRankStamp(label){
+ const [w,h,hex]=manualRankStamps[label],{pad,scale,stroke,halo,color}=RANK_GUIDE_STYLE,stamp=document.createElement('canvas'),width=w+2*pad,height=h+2*pad;
+ stamp.width=width*scale;stamp.height=height*scale;
+ const g=stamp.getContext('2d'),segments=rankGuideSegments(w,h,hex,pad);
+ g.scale(scale,scale);g.lineJoin='round';g.lineCap='round';g.beginPath();
+ for(const [a,b] of segments){g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);}
+ // A dark keyline gives contrast on bright and blue effects. No glyph fill:
+ // the original game lettering stays visible through the outline.
+ g.strokeStyle='rgba(8,22,35,.68)';g.lineWidth=halo;g.stroke();
+ g.strokeStyle=color;g.lineWidth=stroke;g.stroke();
+ return {canvas:stamp,width,height};
+}
+function drawManualRankStamp(label,x,y){
+ let stamp=rankStampCache.get(label);if(!stamp){stamp=buildManualRankStamp(label);rankStampCache.set(label,stamp);}
+ ctx.save();ctx.globalAlpha=.96;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+ ctx.drawImage(stamp.canvas,x-stamp.width/2,y-stamp.height/2,stamp.width,stamp.height);ctx.restore();
+}
 function beginManualRank(label){if(!img)return;if(manualRankLabel===label){commitManualRank();return;}manualRankLabel=label;selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';selectedCharacter=-1;locked=false;manualAdjustMode=true;dragging=null;ball.x=(WALL.L+WALL.R)/2;ball.y=(WALL.T+WALL.B)/2;lockBtn.textContent='位置確定';lockBtn.classList.remove('locked');updateRankProgress(characters.map(c=>c.label),true);setStatus(label+' の順位表示を重ねて位置確定');draw();}
 function commitManualRank(){const label=manualRankLabel;if(!label)return;const c={label,x:ball.x,y:ball.y,score:null,source:'手動補正'};characters=characters.filter(q=>q.label!==label).concat(c).sort((a,b)=>RANK_LABELS.indexOf(a.label)-RANK_LABELS.indexOf(b.label));manualRankLabel=null;updateRankProgress(characters.map(q=>q.label),true);selectRankCard(label);}
 function syncSelectedRankTile(){
