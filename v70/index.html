@@ -438,6 +438,7 @@ function drawBlocks(){
   for(const q of blockItems){if(q===selected||q.candidate||q.active===false)continue;if(Math.abs(q.x-selected.x)<2||Math.abs(q.y-selected.y)<2){if(Math.hypot(q.x-selected.x,q.y-selected.y)>270)continue;ctx.moveTo(selected.x,selected.y);ctx.lineTo(q.x,q.y);}}
   ctx.stroke();ctx.restore();
  }
+ if(selected&&blockSymmetryGuide&&performance.now()<blockSnapUntil){const g=blockSymmetryGuide;ctx.save();ctx.lineWidth=1.5;ctx.strokeStyle='rgba(112,224,186,.8)';ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(selected.x,selected.y);ctx.lineTo(g.anchor.x,g.anchor.y);if(g.axis==='x'){ctx.moveTo(g.center,WALL.T);ctx.lineTo(g.center,WALL.B);}else{ctx.moveTo(WALL.L,g.center);ctx.lineTo(WALL.R,g.center);}ctx.stroke();ctx.restore();}
  ctx.restore();drawBlockZoom();
 }
 function blockPlace(x,y){const b=blockItems[blockSelected];if(!b)return;b.x=Math.max(0,Math.min(BASE_W,x));b.y=Math.max(WALL.T-BLOCK_HALF_Y,Math.min(WALL.B+BLOCK_HALF_Y,y));}
@@ -591,7 +592,7 @@ document.getElementById('blockDone').onclick=blockFinish;
 document.getElementById('blockClose').onclick=blockFinish;
 for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]]){
  const btn=document.getElementById(id);let delay=null,repeat=null,before=null;
- const step=()=>{const b=blockItems[blockSelected];if(blockEditing&&b&&!blockDeleteMode&&!btn.disabled){invalidateBlockSnap();blockPlace(b.x+dx,b.y+dy);draw();}};
+ const step=()=>{const b=blockItems[blockSelected];if(blockEditing&&b&&!blockDeleteMode&&!btn.disabled&&before?.selected===blockSelected){invalidateBlockSnap();blockPlace(b.x+dx,b.y+dy);draw();}};
  const stop=()=>{clearTimeout(delay);clearInterval(repeat);delay=repeat=null;if(before){const old=before.items[before.selected],b=blockItems[before.selected];if(old&&b&&(old.x!==b.x||old.y!==b.y))blockSuppressOrigin(b,old.x,old.y);blockHistoryPush(before);before=null;syncBlocks();}};
  btn.addEventListener('pointerdown',e=>{if(btn.disabled||e.button!==undefined&&e.button!==0)return;e.preventDefault();stop();before=blockSnapshot();try{btn.setPointerCapture(e.pointerId);}catch(_){}step();delay=setTimeout(()=>{repeat=setInterval(step,75);},350);});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(event,stop);
@@ -798,12 +799,13 @@ function getBlockEdgeSource(source){
  const c=partialCanvas(source,355,768);return blockEdgeCache={source,gr:blockGrayGrad(c.getContext('2d').getImageData(0,0,355,768).data,355,768)};
 }
 let blockSnapEnabled=true,blockOverlayVisible=true,blockOpacity=.55,blockZoomVisible=true,blockSnapUntil=0,blockSnapIndex=-1,blockSnapRequest=0,blockSnapRaf=0;
+let blockSymmetryGuide=null;
 function blockSnapFeedback(index,label){
  blockSnapIndex=index;blockSnapUntil=performance.now()+380;document.getElementById('blockSnapStatus').textContent=label;
  if(blockSnapRaf)cancelAnimationFrame(blockSnapRaf);
  const frame=()=>{blockSnapRaf=0;if(!blockEditing)return;draw();if(performance.now()<blockSnapUntil)blockSnapRaf=requestAnimationFrame(frame);};frame();
 }
-function invalidateBlockSnap(){blockSnapRequest++;blockSnapUntil=0;blockSnapIndex=-1;document.getElementById('blockSnapStatus').textContent='';}
+function invalidateBlockSnap(){blockSymmetryGuide=null;blockSnapRequest++;blockSnapUntil=0;blockSnapIndex=-1;document.getElementById('blockSnapStatus').textContent='';}
 async function snapSelectedBlock(force=false){
  if(!blockEditing||(!force&&!blockSnapEnabled)||!img||document.getElementById('blockRead').disabled)return;
  const b=blockItems[blockSelected];if(!b)return;
@@ -867,7 +869,7 @@ function symmetryProposals(items,b,x,y,range=24){
    if(Math.abs(p[axis]-q[axis])<150||Math.hypot(p.x-x,p.y-y)>range||p.x<0||p.x>BASE_W||p.y<WALL.T-BLOCK_HALF_Y||p.y>WALL.B+BLOCK_HALF_Y||items.some(o=>o!==b&&Math.hypot(o.x-p.x,o.y-p.y)<45))continue;
    const same=g.type===b.type,independent=g.pairs.filter(v=>v.a!==q&&v.b!==q).length;
    if(!same&&g.pairs.length<2)continue;
-   out.push({...p,axis,same,independent,support:g.pairs.length,kind:'symmetry',label:'対称位置に吸着'});
+   out.push({...p,axis,same,independent,support:g.pairs.length,kind:'symmetry',label:'対称位置に吸着',anchor:{x:q.x,y:q.y},center:g.center});
   }
  }
  return out.sort((a,b)=>Number(b.same)-Number(a.same)||b.independent-a.independent||b.support-a.support||Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
@@ -891,7 +893,7 @@ function searchSymmetry(source,models,proposals,x,y,items,b){
    const min=p.same?.60:.69;
    if(z.strong<2||z.top<.75||z.score<min)continue;
    const quality=z.score-Math.abs(d)*(p.same?.018:.003)-Math.hypot(nx-x,ny-y)*.003+(p.same?.035:0);
-   if(!best||quality>best.quality)best={...z,x:nx,y:ny,quality,label:p.label,same:p.same,independent:p.independent,support:p.support};
+   if(!best||quality>best.quality)best={...z,x:nx,y:ny,quality,label:p.label,same:p.same,independent:p.independent,support:p.support,anchor:p.anchor,axis:p.axis,center:p.center};
   }
  }
  return best;
@@ -940,7 +942,7 @@ async function finishBlockPrecision(latch,before=null){
   const mirrored=searchSymmetry(source,models,proposals,released.x,released.y,blockItems,b);
   if(mirrored&&(!lockX||Math.abs(mirrored.x-x)<.6)&&(!lockY||Math.abs(mirrored.y-y)<.6)&&mirrored.score>=Math.max(base.score-(mirrored.same&&mirrored.independent>0?.09:.025),target?target.score-(mirrored.same&&mirrored.independent>0?.09:.025):0)&&Math.hypot(mirrored.x-x,mirrored.y-y)<=24)target={...mirrored,x:lockX?x:mirrored.x,y:lockY?y:mirrored.y};
   if(target&& !blockItems.some(p=>p!==b&&Math.hypot(p.x-target.x,p.y-target.y)<45)){
-   blockPlace(target.x,target.y);if(before){const old=before.items[index];if(old&&(old.x!==b.x||old.y!==b.y)){blockSuppressOrigin(b,old.x,old.y);if(blockHistory[blockHistory.length-1]!==before)blockHistoryPush(before);syncBlocks();}}blockSnapFeedback(index,target.label);return;
+   blockPlace(target.x,target.y);if(before){const old=before.items[index];if(old&&(old.x!==b.x||old.y!==b.y)){blockSuppressOrigin(b,old.x,old.y);if(blockHistory[blockHistory.length-1]!==before)blockHistoryPush(before);syncBlocks();}}blockSymmetryGuide=target.anchor?{anchor:target.anchor,axis:target.axis,center:target.center}:null;blockSnapFeedback(index,target.label);return;
   }
   document.getElementById('blockSnapStatus').textContent=base.score>=.65&&base.strong>=2?'精密照合済み':'位置を保持';
  }catch(e){if(id===blockSnapRequest)document.getElementById('blockSnapStatus').textContent='位置を保持';console.warn('Fine alignment unavailable; live alignment retained',e);}
@@ -994,7 +996,7 @@ async function refineRecognizedBlocks(source,found,alive,progress=()=>{}){
 
 async function recognizeBlocks(){
  if(!img||!blockEditing||document.getElementById('blockRead').disabled)return;
- const token=++blockScanToken,source=img,button=document.getElementById('blockRead');
+ const token=++blockScanToken,source=img,button=document.getElementById('blockRead'),warnings=[];
  setBlockReadBusy(true);blockDeleteMode=false;cancelBlockGesture();syncBlocks();blockScanStage('ブロックを探索中',10);
  try{
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -1002,18 +1004,18 @@ async function recognizeBlocks(){
   if(!alive())return;
   let found=await detectPartialBlocks(source,alive);
   if(!alive())return;blockScanStage('輪郭・隠れた部分を照合',48,found);
-  try{const models=await getBlockModels();const k=models.find(m=>m.type==='karakuri');if(k&&alive()){const more=await findOverlayBlocks(getBlockEdgeSource(source).gr,k.model,found,alive);if(alive())found.push(...more);}}catch(e){console.warn('Outline supplement failed; original detector retained',e);}
+  try{const models=await getBlockModels();const k=models.find(m=>m.type==='karakuri');if(k&&alive()){const more=await findOverlayBlocks(getBlockEdgeSource(source).gr,k.model,found,alive);if(alive())found.push(...more);}}catch(e){warnings.push('輪郭');console.warn('Outline supplement failed; original detector retained',e);}
   if(!alive())return;blockScanStage('対称配置を確認',70,found);
-  try{const extra=await supplementSymmetricBlocks(source,found,alive);if(alive())found.push(...extra);}catch(e){console.warn('Symmetry supplement unavailable; original detections retained',e);}
+  try{const extra=await supplementSymmetricBlocks(source,found,alive);if(alive())found.push(...extra);}catch(e){warnings.push('対称');console.warn('Symmetry supplement unavailable; original detections retained',e);}
   if(!alive())return;blockScanStage('座標を精密補正',84,found);
-  try{found=await refineRecognizedBlocks(source,found,alive,(done,total,preview)=>{if(alive())blockScanStage('精密補正 '+done+'/'+total,84+Math.round(14*done/total),preview);});}catch(e){console.warn('Precision supplement unavailable',e);}
+  try{found=await refineRecognizedBlocks(source,found,alive,(done,total,preview)=>{if(alive())blockScanStage('精密補正 '+done+'/'+total,84+Math.round(14*done/total),preview);});}catch(e){warnings.push('精密補正');console.warn('Precision supplement unavailable',e);}
   if(!alive())return;
   const before=blockSnapshot();let added=0;for(const b of found){if(blockScanExcluded(b))continue;blockItems.push(b);added++;}
-  blockHistoryPush(before);clearBlockScanStage();document.getElementById('blockSnapStatus').textContent=added?'認識完了':'追加なし';
+  blockHistoryPush(before);clearBlockScanStage();document.getElementById('blockSnapStatus').textContent=warnings.length?'一部処理を省略':added?'認識完了':'追加なし';
   blockAutoScanned=true;blockSelected=-1;blockAdding=false;syncBlocks();draw();
-  document.getElementById('blockInfo').textContent='通常 '+found.filter(b=>b.type==='normal'&&!b.candidate).length+'個・からくり '+found.filter(b=>b.type==='karakuri'&&!b.candidate).length+'個を認識／確認候補 '+found.filter(b=>b.candidate).length+'個（追加 '+added+'個）'+(found.some(b=>b.candidate)?'｜黄色はタップして確定':'');
+  document.getElementById('blockInfo').textContent=blockKinds.map(k=>k.label+' '+blockItems.filter(b=>b.type===k.type&&!b.candidate).length).join('・')+'｜候補 '+blockItems.filter(b=>b.candidate).length+'（追加 '+added+'）'+(warnings.length?'｜未完了: '+warnings.join('・'):'');
  }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='認識エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
- finally{if(token===blockScanToken){clearBlockScanStage();const info=document.getElementById('blockInfo').textContent;setBlockReadBusy(false);syncBlocks();document.getElementById('blockInfo').textContent=info;}}
+ finally{if(token===blockScanToken){clearBlockScanStage();const info=document.getElementById('blockInfo').textContent;setBlockReadBusy(false);syncBlocks();document.getElementById('blockInfo').textContent=info;draw();}}
 }
 document.getElementById('blockRead').onclick=recognizeBlocks;
 
