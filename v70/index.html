@@ -300,13 +300,22 @@ html.ios-standalone header { top: 0 !important; }
 .rank-tile.manual .rank-caption{color:#ffdf9b}
 @media(max-width:360px){.block-controller{grid-template-columns:minmax(51px,.7fr) minmax(0,1.15fr) minmax(110px,1.4fr)}#blockPanel .block-tools button{font-size:11px}.toolbar .main-split .main-action{font-size:9px}}
 @media(prefers-reduced-motion:reduce){#displayActions{transition:none}}
+/* r21: separate accessible cancel control, no nested buttons. */
+.rank-slot{position:relative;min-width:0}
+.rank-slot>.rank-tile{width:100%}
+.rank-cancel[hidden]{display:none!important}
+.rank-cancel{position:absolute;z-index:4;right:2px;top:2px;width:30px;height:30px;min-height:0;min-width:0;padding:5px;display:grid;place-items:center;background:transparent;border:0;border-radius:7px;color:#fff;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.rank-cancel svg{width:19px;height:19px;padding:3px;background:#101821dc;border:1px solid #f5f7fb55;border-radius:5px;filter:drop-shadow(0 1px 2px #0006)}
+.rank-cancel:active svg{background:#814552}
+.rank-tile.cancelled .rank-symbol{color:#f0a3a3}
+.rank-tile.cancelled .rank-caption{color:#ffd0d0}
 </style>
 </head>
 <body>
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 壁判定自動補正 r20</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 順位認識取り消し r21</span></div>
 </header>
 
 <div id="wrap">
@@ -411,6 +420,7 @@ let locked=false;
 let manualAdjustMode=false;
 let touchPreview=null;
 let characters=[]; let selectedCharacter=-1,manualRankLabel=null;
+const rejectedRanks=new Set(),manualRankOverrides=new Map();
 let showAutoMarkers=true;
 let showCorridor=false;
 const TOUCH_OFFSET_CSS=126;
@@ -1531,6 +1541,7 @@ file.addEventListener('change',e=>{
     diagnosticSourceFile=f;diagnosticRawOCR=null;diagnosticExportRun=0;window.rankV40Diagnostics=null;
     const existingPanel=document.getElementById('rank-v44-diagnostics');if(existingPanel)existingPanel.remove();
     img=im;
+    rejectedRanks.clear();manualRankOverrides.clear();
     wallCalibration=calibrateWallsForImage(im);
     resetBlocks();
     const run=++recognitionRun;
@@ -1952,19 +1963,28 @@ function snapManualRankOnRelease(){
  }catch(e){console.warn('Manual rank snap skipped; position retained',e);return false;}
 }
 
-function beginManualRank(label){if(!img)return;if(manualRankLabel===label){commitManualRank();return;}manualRankFlashUntil=0;manualRankLabel=label;selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';selectedCharacter=-1;locked=false;manualAdjustMode=true;dragging=null;ball.x=(WALL.L+WALL.R)/2;ball.y=(WALL.T+WALL.B)/2;lockBtn.textContent='位置確定';lockBtn.classList.remove('locked');updateRankProgress(characters.map(c=>c.label),true);setStatus(label+' の順位表示を重ねて位置確定');draw();}
-function commitManualRank(){const label=manualRankLabel;if(!label)return;const c={label,x:ball.x,y:ball.y,score:null,source:'手動補正'};characters=characters.filter(q=>q.label!==label).concat(c).sort((a,b)=>RANK_LABELS.indexOf(a.label)-RANK_LABELS.indexOf(b.label));manualRankLabel=null;updateRankProgress(characters.map(q=>q.label),true);selectRankCard(label);}
+function cancelRankRecognition(label){
+ const selected=characters[selectedCharacter]?.label;
+ if(selected!==label||!characters.some(c=>c.label===label))return false;
+ rejectedRanks.add(label);manualRankOverrides.delete(label);characters=characters.filter(c=>c.label!==label);
+ selectedCharacter=-1;manualRankLabel=null;manualRankFlashUntil=0;locked=false;manualAdjustMode=false;dragging=null;touchPreview=null;selectingAutoMarker=false;
+ autoMarkerSelect.textContent='キャラ選択';lockBtn.textContent='手動調整';lockBtn.classList.remove('locked');
+ updateRankProgress(characters.map(c=>c.label),rankProgress.dataset.finished==='true');setStatus(label+' の認識を取り消しました。パネルをタップして手動補正');draw();return true;
+}
+function beginManualRank(label){if(!img)return;if(manualRankLabel===label){commitManualRank();return;}manualRankFlashUntil=0;manualRankLabel=label;selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';selectedCharacter=-1;locked=false;manualAdjustMode=true;dragging=null;ball.x=(WALL.L+WALL.R)/2;ball.y=(WALL.T+WALL.B)/2;lockBtn.textContent='位置確定';lockBtn.classList.remove('locked');updateRankProgress(characters.map(c=>c.label),rankProgress.dataset.finished==='true');setStatus(label+' の順位表示を重ねて位置確定');draw();}
+function commitManualRank(){const label=manualRankLabel;if(!label)return;const c={label,x:ball.x,y:ball.y,score:null,source:'手動補正'};manualRankOverrides.set(label,c);characters=characters.filter(q=>q.label!==label).concat(c).sort((a,b)=>RANK_LABELS.indexOf(a.label)-RANK_LABELS.indexOf(b.label));manualRankLabel=null;updateRankProgress(characters.map(q=>q.label),rankProgress.dataset.finished==='true');selectRankCard(label);}
 function syncSelectedRankTile(){
  const label=selectedCharacter>=0?characters[selectedCharacter]?.label:null;
  for(const tile of rankProgress.querySelectorAll('.rank-tile')){
   const active=tile.dataset.rank===(manualRankLabel||label);
   tile.classList.toggle('selected',active);
   tile.setAttribute('aria-pressed',String(active));
+  const cancel=tile.parentElement.querySelector('.rank-cancel');if(cancel)cancel.hidden=!(active&&tile.classList.contains('found'));
  }
 }
 function selectRankCard(label){
  const index=characters.findIndex(c=>c.label===label);
- if(index<0){if(rankProgress.dataset.finished==='true')beginManualRank(label);else setStatus(label+' はまだ認識されていません');return;}
+ if(index<0){if(rankProgress.dataset.finished==='true'||rejectedRanks.has(label))beginManualRank(label);else setStatus(label+' はまだ認識されていません');return;}
  const hadManual=!!manualRankLabel;manualRankLabel=null;const c=characters[index];
  selectingAutoMarker=false;autoMarkerSelect.textContent='キャラ選択';
  selectedCharacter=index;ball.x=c.x;ball.y=c.y;locked=true;manualAdjustMode=false;
@@ -1977,9 +1997,9 @@ function updateRankProgress(found=[],finished=false){
  rankProgress.dataset.finished=String(finished);
  const known=new Set(found);
  rankProgress.replaceChildren(...RANK_LABELS.map((label,i)=>{
-   const state=manualRankLabel===label?'manual':known.has(label)?'found':finished?'failed':'searching',tile=document.createElement('button');
+   const state=manualRankLabel===label?'manual':known.has(label)?'found':rejectedRanks.has(label)?'cancelled':finished?'failed':'searching',tile=document.createElement('button'),slot=document.createElement('div');slot.className='rank-slot';
    tile.type='button';tile.dataset.rank=label;tile.className='rank-tile '+state+(selectedCharacter>=0&&characters[selectedCharacter]?.label===label?' selected':'');
-   tile.disabled=state==='searching';tile.setAttribute('aria-label',label+' '+(state==='found'?'認識済み・タップして選択':state==='manual'?'手動補正中・タップして確定':state==='failed'?'検出失敗・タップで手動補正':'探索中'));
+   tile.disabled=state==='searching';tile.setAttribute('aria-label',label+' '+(state==='found'?'認識済み・タップして選択':state==='manual'?'手動補正中・タップして確定':state==='failed'?'検出失敗・タップで手動補正':state==='cancelled'?'未確定・タップで手動補正':'探索中'));
    tile.onclick=()=>selectRankCard(label);
    const photo=document.createElement('div');photo.className='rank-photo';
    if(rankIconUrls[i])photo.style.backgroundImage='url("'+rankIconUrls[i]+'")';
@@ -1989,8 +2009,9 @@ function updateRankProgress(found=[],finished=false){
    else{symbol.innerHTML=state==='found'
     ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="m7.5 12 3 3 6-7"/></svg>'
     :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>';}
-   const caption=document.createElement('div');caption.className='rank-caption';caption.textContent=state==='found'?(characters.find(c=>c.label===label)?.source==='手動補正'?'手動補正済み':'認識済み'):state==='manual'?'位置確定':state==='failed'?'検出失敗':'探索中';
-   tile.append(photo,name,symbol,caption);return tile;
+   const caption=document.createElement('div');caption.className='rank-caption';caption.textContent=state==='found'?(characters.find(c=>c.label===label)?.source==='手動補正'?'手動補正済み':'認識済み'):state==='manual'?'位置確定':state==='failed'?'検出失敗':state==='cancelled'?'未確定':'探索中';
+   tile.append(photo,name,symbol,caption);
+   const cancel=document.createElement('button');cancel.type='button';cancel.className='rank-cancel';cancel.hidden=true;cancel.setAttribute('aria-label',label+' の認識を取り消す');cancel.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';cancel.onclick=e=>{e.stopPropagation();cancelRankRecognition(label);};slot.append(tile,cancel);return slot;
  }));
  syncSelectedRankTile();
 }
@@ -2037,7 +2058,8 @@ async function refineAutoRankPositions(source,found,labels,alive,diagnostics){
  }
 }
 
-function publishRankCharacters(found){const label=selectedCharacter>=0?characters[selectedCharacter]?.label:null;characters=[...found.values()].sort((a,b)=>RANK_LABELS.indexOf(a.label)-RANK_LABELS.indexOf(b.label));selectedCharacter=label?characters.findIndex(c=>c.label===label):-1;}
+function effectiveRankCharacters(found){const merged=new Map([...found].filter(([label])=>!rejectedRanks.has(label)));for(const [label,c] of manualRankOverrides)merged.set(label,c);return [...merged.values()].sort((a,b)=>RANK_LABELS.indexOf(a.label)-RANK_LABELS.indexOf(b.label));}
+function publishRankCharacters(found){const label=selectedCharacter>=0?characters[selectedCharacter]?.label:null;characters=effectiveRankCharacters(found);selectedCharacter=label?characters.findIndex(c=>c.label===label):-1;}
 async function autoRecognize(runId){
   const started=performance.now();let ocrMs=0,matchMs=0,magnetMs=0;const magnetDiagnostics=[];const source=img,alive=()=>runId===recognitionRun&&source===img;
   // Preserve user selection while OCR and matching are still running.
@@ -2110,11 +2132,11 @@ async function autoRecognize(runId){
     await refineAutoRankPositions(source,found,newShapeLabels,alive,magnetDiagnostics);
     magnetMs+=performance.now()-lastMagnetStart;
     if(!alive())return;
-    window.rankV40Diagnostics={wallCalibration:{...wallCalibration,wall:{...WALL}},magnet:magnetDiagnostics,magnetMs,ocr:[...ocrLabels],shape:[...local.diagnostics,...shape.diagnostics],final:[...found.keys()],finalCharacters:[...found.values()],error:shape.error,ocrMs,matchMs,totalMs:performance.now()-started};
+    window.rankV40Diagnostics={wallCalibration:{...wallCalibration,wall:{...WALL}},magnet:magnetDiagnostics,magnetMs,ocr:[...ocrLabels],shape:[...local.diagnostics,...shape.diagnostics],final:effectiveRankCharacters(found).map(c=>c.label),finalCharacters:effectiveRankCharacters(found),rawRecognizedCharacters:[...found.values()],rejectedRanks:[...rejectedRanks],error:shape.error,ocrMs,matchMs,totalMs:performance.now()-started};
     diagnosticExportRun=runId;
     showRankDiagnostics(window.rankV40Diagnostics);
     publishRankCharacters(found);
-    updateRankProgress([...found.keys()],true);
+    updateRankProgress(characters.map(c=>c.label),true);
     // 同一ラベルの複数候補は最高スコアだけを採用。4種揃わない場合は無理に補完しない。
   }catch(e){if(runId!==recognitionRun)return;updateRankProgress(characters.map(c=>c.label),true);console.error('PaddleOCR順位認識エラー',e);setStatus('AI文字認識を起動できません。通信環境を確認して手動配置してください');draw();return;}
   draw();
