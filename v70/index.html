@@ -306,7 +306,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v70 手動順位吸着 r18</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v70 自動順位精密吸着 r19</span></div>
 </header>
 
 <div id="wrap">
@@ -1825,13 +1825,13 @@ function showRankDiagnostics(data){
  ensureDiagnosticExportUI(panel);
  const old=panel.querySelector('pre');if(old)old.remove();
  const pre=document.createElement('pre');pre.style.cssText='white-space:pre-wrap;word-break:break-word;font-size:12px';
- pre.textContent='処理時間 OCR '+Math.round(data.ocrMs)+'ms / 画像照合 '+Math.round(data.matchMs)+'ms / 合計 '+Math.round(data.totalMs)+'ms\n'+(data.error?'画像照合エラー: '+data.error+'\n':'')+RANK_LABELS.map(label=>{
+ pre.textContent='処理時間 OCR '+Math.round(data.ocrMs)+'ms / 画像照合 '+Math.round(data.matchMs)+'ms / 精密吸着 '+Math.round(data.magnetMs||0)+'ms / 合計 '+Math.round(data.totalMs)+'ms\n'+(data.error?'画像照合エラー: '+data.error+'\n':'')+RANK_LABELS.map(label=>{
   const hit=data.shape.find(x=>x.label===label);
   return label+' OCR:'+(data.ocr.includes(label)?'成功':'未検出')+
    ' 画像:'+(hit?hit.score.toFixed(3):'実行不可')+
    (hit?' 座標:('+hit.x+','+hit.y+')':'')+
    ' 全体:'+(hit?hit.fullScore.toFixed(3):'-')+' 部分:'+(hit?hit.partial.toFixed(3)+'('+hit.partialSide+')':'-')+' 次点:'+(hit?hit.runner.toFixed(3):'-')+' 差:'+(hit?hit.margin.toFixed(3):'-')+' 採用:'+(hit&&hit.accepted?'可':'保留')+(hit&&hit.reason?' ('+hit.reason+')':'')+(hit&&hit.candidates?' 候補:'+hit.candidates.map(c=>c.score.toFixed(2)+'@'+c.x+','+c.y).join(' / '):'');
- }).join('\n')+'\n※全体/部分の比較は試験的。高スコアでも正しい位置とは限りません。';
+ }).join('\n')+'\n'+(data.magnet||[]).map(m=>m.label+' 精密吸着: '+(m.accepted?m.distance.toFixed(2)+'px / '+m.before.toFixed(3)+'→'+m.after.toFixed(3):'元位置維持')).join('\n')+'\n※全体/部分の比較は試験的。高スコアでも正しい位置とは限りません。';
  panel.appendChild(pre);
 }
 
@@ -1977,9 +1977,50 @@ function updateRankProgress(found=[],finished=false){
 }
 updateRankProgress();
 const yieldPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+
+// Auto recognition uses the proven manual matcher only as a bounded post-process.
+// Baseline and proposal are compared using the same native-shape score and size range.
+function chooseAutoRankMagnet(p,label,cx,cy){
+ let base={score:-1,full:0};
+ for(let d=-5;d<=5;d++){const z=manualSnapScore(p,manualSnapModel(label,d),cx,cy);if(z.score>base.score)base=z;}
+ const best=findManualRankSnap(p,label,cx,cy,12);if(!best)return null;
+ const distance=Math.hypot(best.x-cx,best.y-cy);
+ if(distance<1.25||distance>12||best.score<.68||best.score-base.score<.025+distance*.0015||best.full<base.full-.02)return null;
+ return {...best,baseScore:base.score,distance};
+}
+function autoRankMagnetProposal(source,c){
+ if(!manualRankStamps[c.label]||!Number.isFinite(c.x)||!Number.isFinite(c.y))return null;
+ const span=128,ox=Math.round(c.x)-span/2,oy=Math.round(c.y-42)-span/2;
+ const patch=document.createElement('canvas');patch.width=span;patch.height=span;
+ const g=patch.getContext('2d',{willReadFrequently:true});
+ g.drawImage(source,-ox,-oy,BASE_W,BASE_H);
+ const p=manualSnapPixels(g.getImageData(0,0,span,span).data,span,span);
+ const z=chooseAutoRankMagnet(p,c.label,c.x-ox,c.y-42-oy);if(!z)return null;
+ const x=ox+z.x,y=oy+z.y+42;
+ // Same admissible range as the existing recognizer; do not change its acceptance rules.
+ if(x<0||x>BASE_W||y<180||y>1180||Math.hypot(x-c.x,y-c.y)>12)return null;
+ return {x,y,baseScore:z.baseScore,score:z.score,distance:z.distance};
+}
+async function refineAutoRankPositions(source,found,labels,alive,diagnostics){
+ for(const label of labels){
+  if(!alive())return;
+  const c=found.get(label);if(!c)continue;
+  try{
+   const z=autoRankMagnetProposal(source,c);
+   if(!alive())return;
+   const collision=z&&[...found.values()].some(q=>q.label!==label&&Math.abs(q.x-z.x)<12&&Math.abs(q.y-z.y)<9);
+   if(z&&!collision){
+    found.set(label,{...c,x:z.x,y:z.y});
+    diagnostics.push({label,accepted:true,from:{x:c.x,y:c.y},to:{x:z.x,y:z.y},before:z.baseScore,after:z.score,distance:z.distance});
+   }else diagnostics.push({label,accepted:false,reason:collision?'near another rank':'no reliable improvement',from:{x:c.x,y:c.y}});
+  }catch(e){diagnostics.push({label,accepted:false,reason:'local refinement unavailable'});console.warn('Auto rank magnet skipped; original result retained',e);}
+  await yieldPaint();
+ }
+}
+
 function publishRankCharacters(found){const label=selectedCharacter>=0?characters[selectedCharacter]?.label:null;characters=[...found.values()].sort((a,b)=>RANK_LABELS.indexOf(a.label)-RANK_LABELS.indexOf(b.label));selectedCharacter=label?characters.findIndex(c=>c.label===label):-1;}
 async function autoRecognize(runId){
-  const started=performance.now();let ocrMs=0,matchMs=0;
+  const started=performance.now();let ocrMs=0,matchMs=0,magnetMs=0;const magnetDiagnostics=[];const source=img,alive=()=>runId===recognitionRun&&source===img;
   // Preserve user selection while OCR and matching are still running.
   draw();setStatus('順位表示をAI文字認識中…');
   try{
@@ -2017,6 +2058,11 @@ async function autoRecognize(runId){
       const cx=(b.x+b.w/2)/scaleX,cy=(b.y+b.h/2)/scaleY+42;
       if(cx>=0&&cx<=BASE_W&&cy>=180&&cy<=1180)found.set(label,{...found.get(label),x:cx,y:cy,source:'OCR＋位置補正'});
     }
+    // Refine OCR hits before the first publish so selected characters never jump later.
+    const firstMagnetStart=performance.now();
+    await refineAutoRankPositions(source,found,[...found.keys()],alive,magnetDiagnostics);
+    magnetMs+=performance.now()-firstMagnetStart;
+    if(!alive())return;
     publishRankCharacters(found);
     draw();
     updateRankProgress(characters.map(c=>c.label));
@@ -2030,6 +2076,7 @@ async function autoRecognize(runId){
     const shape=await detectRedRanks(img,RANK_LABELS.filter(k=>!found.has(k)),[...found.values()].map(v=>({x:v.x,y:v.y-42})),[]);
     matchMs+=performance.now()-matchStart;
     if(runId!==recognitionRun)return;
+    const newShapeLabels=[];
     for(const item of shape.items){
       const label=rankFromText(item.text),b=polygonBounds(item.poly);
       if(!label||!b)continue;
@@ -2037,9 +2084,14 @@ async function autoRecognize(runId){
       const scaleX=img.naturalWidth/BASE_W,scaleY=img.naturalHeight/BASE_H;
       const cx=(b.x+b.w/2)/scaleX,cy=(b.y+b.h/2)/scaleY+42;
       if(cx<0||cx>BASE_W||cy<180||cy>1180)continue;
+      if(!found.has(label))newShapeLabels.push(label);
       found.set(label,{label,x:cx,y:cy,score:item.score,source:item.refined?'OCR＋位置補正':'画像照合',box:{x:b.x/scaleX,y:b.y/scaleY,w:b.w/scaleX,h:b.h/scaleY}});
     }
-    window.rankV40Diagnostics={ocr:[...ocrLabels],shape:[...local.diagnostics,...shape.diagnostics],final:[...found.keys()],finalCharacters:[...found.values()],error:shape.error,ocrMs,matchMs,totalMs:performance.now()-started};
+    const lastMagnetStart=performance.now();
+    await refineAutoRankPositions(source,found,newShapeLabels,alive,magnetDiagnostics);
+    magnetMs+=performance.now()-lastMagnetStart;
+    if(!alive())return;
+    window.rankV40Diagnostics={magnet:magnetDiagnostics,magnetMs,ocr:[...ocrLabels],shape:[...local.diagnostics,...shape.diagnostics],final:[...found.keys()],finalCharacters:[...found.values()],error:shape.error,ocrMs,matchMs,totalMs:performance.now()-started};
     diagnosticExportRun=runId;
     showRankDiagnostics(window.rankV40Diagnostics);
     publishRankCharacters(found);
