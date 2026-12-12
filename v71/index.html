@@ -330,7 +330,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v71 編集分離 r2</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v71 分身表示改善 r3</span></div>
 </header>
 
 <div id="wrap">
@@ -376,8 +376,8 @@ html.ios-standalone header { top: 0 !important; }
         <div class="slider-line"><input id="bounces" type="range" min="0" max="20" step="1" value="4"><b class="slider-reading"><span id="bv">4</span>回</b><div class="stepper"><button type="button" id="bounceMinus">−</button><button type="button" id="bouncePlus">＋</button></div></div>
       </div>
       <div class="control control-full" id="visionControl" hidden>
-        <div class="top"><span style="color:#70e0ba">分身 反射回数</span><span style="font-size:9px">距離は目安</span></div>
-        <div class="slider-line"><input id="visionBounces" type="range" min="0" max="20" step="1" value="2"><b class="slider-reading"><span id="visionBV">2</span>回</b><div class="stepper"><button type="button" id="visionMinus">−</button><button type="button" id="visionPlus">＋</button></div></div>
+        <div class="top"><span style="color:#70e0ba">分身 反射回数</span></div>
+        <div class="slider-line"><input id="visionBounces" type="range" min="0" max="20" step="1" value="5"><b class="slider-reading"><span id="visionBV">5</span>回</b><div class="stepper"><button type="button" id="visionMinus">−</button><button type="button" id="visionPlus">＋</button></div></div>
       </div>
       <div class="control control-full">
         <div class="top"><span>逆方向 反射回数</span></div>
@@ -1193,8 +1193,8 @@ function drawVisionBoundaries(){if(!showWalls)return;const bases=visionBases();i
 function drawVisionGuide(path){
  const bases=visionBases();if(bases.length<2)return;
  const {event,clones}=visionBranches(path,bases,WALL,Number(document.getElementById('visionBounces').value));if(!event)return;
- ctx.save();ctx.strokeStyle='#70e0ba';ctx.fillStyle='#70e0ba';ctx.lineWidth=4;ctx.lineJoin='round';ctx.lineCap='round';
- for(const clone of clones){const p=clone.path;ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(let i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y);ctx.stroke();ctx.beginPath();ctx.arc(clone.base.x,clone.base.y,7,0,Math.PI*2);ctx.fill();for(const q of p.slice(1,-1)){ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fill();}}
+ ctx.save();ctx.strokeStyle='#70e0ba';ctx.fillStyle='#70e0ba';ctx.lineWidth=5;ctx.lineJoin='round';ctx.lineCap='round';
+ for(const clone of clones){const p=clone.path;ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(let i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y);ctx.strokeStyle='rgba(12,27,34,.82)';ctx.lineWidth=7;ctx.stroke();ctx.strokeStyle='#70e0ba';ctx.lineWidth=5;ctx.stroke();ctx.beginPath();ctx.arc(clone.base.x,clone.base.y,7,0,Math.PI*2);ctx.fill();for(const q of p.slice(1,-1)){ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fill();}}
  ctx.lineWidth=3;ctx.beginPath();ctx.arc(event.base.x,event.base.y,VISION_RADIUS,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(event.x,event.y,5,0,Math.PI*2);ctx.fill();
  if(event.ambiguous){ctx.font='bold 16px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText('同時発動候補',event.x,event.y-12);}ctx.restore();
 }
