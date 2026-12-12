@@ -330,7 +330,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v71 分身表示改善 r3</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v71 部分照合・盤面照合 r4</span></div>
 </header>
 
 <div id="wrap">
@@ -540,7 +540,7 @@ function drawBlocks(){
    ctx.beginPath();ctx.moveTo(b.x-7,b.y);ctx.lineTo(b.x+7,b.y);ctx.moveTo(b.x,b.y-7);ctx.lineTo(b.x,b.y+7);ctx.stroke();
   }
   if(blockDeleteMode){ctx.fillStyle='#ad4355';ctx.beginPath();ctx.arc(x+fw-11,y+11,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+fw-16,y+6);ctx.lineTo(x+fw-6,y+16);ctx.moveTo(x+fw-6,y+6);ctx.lineTo(x+fw-16,y+16);ctx.stroke();}
-  else if(b.candidate){ctx.font='bold 15px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText('確認候補',b.x,b.y+5);}
+  else if(b.candidate){ctx.font='bold 15px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText(b.fromPrevious?'前盤面候補':'確認候補',b.x,b.y+5);}
  };
  blockItems.forEach((b,i)=>{if(inEditor(b)&&i!==blockSelected)paint(b,i);});
  if(inEditor(blockItems[blockSelected]))paint(blockItems[blockSelected],blockSelected);
@@ -1058,7 +1058,7 @@ async function supplementSymmetricBlocks(source,found,alive){
 async function finishBlockPrecision(latch,before=null){
  if(!blockSnapEnabled||!blockEditing||blockDeleteMode||!img||document.getElementById('blockRead').disabled)return;
  const index=blockSelected,source=img,b=blockItems[index];if(!b)return;
- if(b.type==='vision'){await finishVisionPrecision(b,index,before);return;}
+ if(b.type==='vision'){await finishVisionPrecision(b,index,before,latch);return;}
  const released={x:b.x,y:b.y},expected=blockSnapRequest+(latch?0:1);
  if(!latch)await snapSelectedBlock();
  if(expected!==blockSnapRequest||source!==img||blockSelected!==index||blockItems[index]!==b||!blockEditing||!blockSnapEnabled||blockDeleteMode||blockPointer!==null)return;
@@ -1135,46 +1135,70 @@ let visionCache=null,visionModelPromise=null,visionModels=null;
 function visionGray(source,w,h){
  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0,w,h);const p=g.getImageData(0,0,w,h).data,gray=new Float32Array(w*h);for(let i=0;i<gray.length;i++)gray[i]=.299*p[4*i]+.587*p[4*i+1]+.114*p[4*i+2];return {w,h,gray};
 }
+// Eight independent outer-ring sectors: occluded sectors must not erase exposed evidence.
 function getVisionModels(){
- if(!visionModelPromise)visionModelPromise=(async()=>{await visionImage.decode();const g=visionGray(visionImage,54,54),build=step=>{const a=[];for(let y=0;y<54;y+=step)for(let x=0;x<54;x+=step){const r=Math.hypot(x-26.5,y-26.5);if(r>=15&&r<=24)a.push({dx:x-27,dy:y-27,v:g.gray[y*54+x]});}const mean=a.reduce((t,p)=>t+p.v,0)/a.length;let norm=0;for(const p of a){p.v-=mean;norm+=p.v*p.v;}return {samples:a,norm,n:a.length};};return visionModels={coarse:build(2),fine:build(1)};})().catch(e=>{visionModelPromise=null;throw e;});return visionModelPromise;
+ if(!visionModelPromise)visionModelPromise=(async()=>{
+  await visionImage.decode();const g=visionGray(visionImage,54,54);
+  const build=step=>{
+   const sectors=Array.from({length:8},()=>[]),samples=[];
+   for(let y=0;y<54;y+=step)for(let x=0;x<54;x+=step){const r=Math.hypot(x-26.5,y-26.5);if(r<15||r>24)continue;const angle=(Math.atan2(y-26.5,x-26.5)+2*Math.PI)%(2*Math.PI),v=g.gray[y*54+x],q={dx:x-27,dy:y-27,v};sectors[Math.min(7,Math.floor(angle/(Math.PI/4)))].push(q);samples.push(q);}
+   const stats=a=>{let sum=0,sq=0;for(const q of a){sum+=q.v;sq+=q.v*q.v;}return {samples:a,n:a.length,sum,norm:sq-sum*sum/a.length};};
+   return {...stats(samples),sectors:sectors.map(stats)};
+  };
+  return visionModels={coarse:build(2),fine:build(1)};
+ })().catch(e=>{visionModelPromise=null;throw e;});return visionModelPromise;
 }
 function visionPixels(source){if(visionCache?.source!==source)visionCache={source,...visionGray(source,355,768)};return visionCache;}
 function visionScore(p,m,x,y){
- const {w,h,gray}=p; if(x<27||x>w-27||y<27||y>h-27)return -1;
- let sum=0,sq=0,cross=0;const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,integer=fx===0&&fy===0;
- for(const q of m.samples){const j=(iy+q.dy)*w+ix+q.dx;const v=integer?gray[j]:(gray[j]*(1-fx)+gray[j+1]*fx)*(1-fy)+(gray[j+w]*(1-fx)+gray[j+w+1]*fx)*fy;sum+=v;sq+=v*v;cross+=v*q.v;}
- const variance=sq-sum*sum/m.n;return variance>m.n*16?cross/Math.sqrt(variance*m.norm):-1;
+ const {w,h,gray}=p;if(x<27||x>w-28||y<27||y>h-28)return -1;
+ const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,integer=fx===0&&fy===0;
+ let total=0,totalSq=0,totalCross=0,strong=0,a=-1,b=-1,c=-1,d=-1;
+ const corr=(sum,sq,cross,t)=>{const variance=sq-sum*sum/t.n;return variance>t.n*16&&t.norm>0?(cross-sum*t.sum/t.n)/Math.sqrt(variance*t.norm):-1;};
+ for(const t of m.sectors){
+  let sum=0,sq=0,cross=0;
+  for(const q of t.samples){const j=(iy+q.dy)*w+ix+q.dx;const v=integer?gray[j]:(gray[j]*(1-fx)+gray[j+1]*fx)*(1-fy)+(gray[j+w]*(1-fx)+gray[j+w+1]*fx)*fy;sum+=v;sq+=v*v;cross+=v*q.v;}
+  total+=sum;totalSq+=sq;totalCross+=cross;
+  const z=corr(sum,sq,cross,t);if(z>=.60)strong++;if(z>a){d=c;c=b;b=a;a=z;}else if(z>b){d=c;c=b;b=z;}else if(z>c){d=c;c=z;}else if(z>d)d=z;
+ }
+ const full=corr(total,totalSq,totalCross,m),partial=strong>=3&&d>=.40&&full>=.25?.75*(a+b+c+d)/4+.25*full:-1;
+ return Math.max(full,partial);
 }
-function visionLocal(p,models,x,y,range=22){
+function visionLocal(p,models,x,y,range=22,axis=null,accept=()=>true,minScore=.54){
+ const valid=(xx,yy)=>Math.hypot(xx-x,yy-y)<=range&&xx>=WALL.L&&xx<=WALL.R&&yy>=WALL.T&&yy<=WALL.B&&(!axis?.lockX||Math.abs(xx-axis.x)<=6)&&(!axis?.lockY||Math.abs(yy-axis.y)<=6)&&accept({x:xx,y:yy});
  let best=null;const cx=x/2,cy=y/2,r=Math.ceil(range/2);
  for(let yy=Math.round(cy)-r;yy<=Math.round(cy)+r;yy++)for(let xx=Math.round(cx)-r;xx<=Math.round(cx)+r;xx++){
-  const d=Math.hypot(xx*2-x,yy*2-y);if(d>range)continue;const score=visionScore(p,models.coarse,xx,yy),quality=score-.001*d;if(!best||quality>best.quality)best={x:xx*2,y:yy*2,score,quality};}
- if(!best||best.score<.40)return null;
+  if(!valid(xx*2,yy*2))continue;const d=Math.hypot(xx*2-x,yy*2-y),score=visionScore(p,models.coarse,xx,yy),quality=score-.001*d;if(!best||quality>best.quality)best={x:xx*2,y:yy*2,score,quality};}
+ if(!best||best.score<.46)return null;
  let fine=null;for(let yy=best.y-3;yy<=best.y+3;yy++)for(let xx=best.x-3;xx<=best.x+3;xx++){
-  const d=Math.hypot(xx-x,yy-y);if(d>range||xx<WALL.L||xx>WALL.R||yy<WALL.T||yy>WALL.B)continue;const score=visionScore(p,models.fine,xx/2,yy/2),quality=score-.0008*d;if(!fine||quality>fine.quality)fine={x:xx,y:yy,score,quality};}
- return fine&&fine.score>=.50?fine:null;
+  if(!valid(xx,yy))continue;const d=Math.hypot(xx-x,yy-y),score=visionScore(p,models.fine,xx/2,yy/2),quality=score-.0008*d;if(!fine||quality>fine.quality)fine={x:xx,y:yy,score,quality};}
+ return fine&&fine.score>=minScore?fine:null;
 }
 async function detectVisionBases(source,alive=()=>true){
  const models=await getVisionModels();if(!alive())return [];const p=visionPixels(source),candidates=[];
- for(let y=Math.max(27,Math.floor(WALL.T/2));y<=Math.min(p.h-27,Math.ceil(WALL.B/2));y++){
-  for(let x=Math.max(27,Math.floor(WALL.L/2));x<=Math.min(p.w-27,Math.ceil(WALL.R/2));x++){const score=visionScore(p,models.coarse,x,y);if(score>=.43)candidates.push({x:x*2,y:y*2,score});}
-  if(y%16===0){await new Promise(r=>setTimeout(r,0));if(!alive())return [];}
+ for(let y=Math.max(27,Math.floor(WALL.T/2));y<=Math.min(p.h-28,Math.ceil(WALL.B/2));y++){
+  for(let x=Math.max(27,Math.floor(WALL.L/2));x<=Math.min(p.w-28,Math.ceil(WALL.R/2));x++){const score=visionScore(p,models.coarse,x,y);if(score>=.50)candidates.push({x:x*2,y:y*2,score});}
+  if(y%12===0){await new Promise(r=>setTimeout(r,0));if(!alive())return [];}
  }
  candidates.sort((a,b)=>b.score-a.score);const out=[],used=[];
- for(const q of candidates){if(used.some(b=>Math.hypot(b.x-q.x,b.y-q.y)<52))continue;used.push(q);const z=visionLocal(p,models,q.x,q.y,6);if(!z||out.some(b=>Math.hypot(b.x-z.x,b.y-z.y)<65))continue;out.push({type:'vision',x:z.x,y:z.y,active:true,score:z.score});if(out.length>=16)break;}
+ for(const q of candidates){if(used.some(b=>Math.hypot(b.x-q.x,b.y-q.y)<52))continue;const z=visionLocal(p,models,q.x,q.y,7,null,()=>true,.56);if(!z||out.some(b=>Math.hypot(b.x-z.x,b.y-z.y)<65))continue;used.push(z);out.push({type:'vision',x:z.x,y:z.y,active:true,score:z.score});if(out.length>=16)break;}
  return out;
 }
 function visionAxisTarget(b,x,y){const peers=blockItems.filter(q=>q!==b&&q.type==='vision'&&q.active!==false&&!q.candidate);const nearest=(axis,other)=>peers.filter(q=>Math.abs(q[axis]-(axis==='x'?x:y))<=10&&Math.abs(q[other]-(other==='x'?x:y))>=70).sort((a,c)=>Math.abs(a[axis]-(axis==='x'?x:y))-Math.abs(c[axis]-(axis==='x'?x:y)))[0];const ax=nearest('x','y'),ay=nearest('y','x');if(!ax&&!ay)return null;const z={x:ax?ax.x:x,y:ay?ay.y:y,kind:'axis',label:'ベースに整列',lockX:!!ax,lockY:!!ay};return visionAvailableTarget(b,z)?z:null;}
 function visionAvailableTarget(b,z){return z&&z.x>=WALL.L&&z.x<=WALL.R&&z.y>=WALL.T&&z.y<=WALL.B&&!blockItems.some(q=>q!==b&&sameEditor(q,b)&&Math.hypot(q.x-z.x,q.y-z.y)<45);}
 function liveVisionTarget(g,b,x,y,now){
  if(g.latch?.kind==='image'&&Math.hypot(x-g.latch.x,y-g.latch.y)<=36)return g.latch;
- if(visionModels&&img&&now-(g.lastImageAt??-Infinity)>=65){g.lastImageAt=now;const z=visionLocal(visionPixels(img),visionModels,x,y,24);if(visionAvailableTarget(b,z)&&z.score>=.58){g.latch={...z,kind:'image',label:'ベースに吸着'};return g.latch;}}
+ if(visionModels&&img&&now-(g.lastImageAt??-Infinity)>=65){g.lastImageAt=now;const z=visionLocal(visionPixels(img),visionModels,x,y,24,null,p=>visionAvailableTarget(b,p),.56);if(visionAvailableTarget(b,z)){g.latch={...z,kind:'image',label:'ベースに吸着'};return g.latch;}}
  if(g.latch?.kind==='axis'){const a=g.latch,lockX=a.lockX&&Math.abs(x-a.x)<=18,lockY=a.lockY&&Math.abs(y-a.y)<=18,z={...a,x:lockX?a.x:x,y:lockY?a.y:y,lockX,lockY};if((lockX||lockY)&&visionAvailableTarget(b,z)){g.latch=z;return z;}}
  g.latch=visionAxisTarget(b,x,y);return g.latch||{x,y};
 }
-async function finishVisionPrecision(b,index,before){
+async function finishVisionPrecision(b,index,before,latch=null){
  const source=img,id=++blockSnapRequest,x=b.x,y=b.y;try{const models=await getVisionModels();if(id!==blockSnapRequest||source!==img||!blockEditing||!blockSnapEnabled||blockDeleteMode||blockPointer!==null||blockSelected!==index||blockItems[index]!==b||b.x!==x||b.y!==y)return;
- const z=visionLocal(visionPixels(source),models,x,y,24);if(!visionAvailableTarget(b,z))return;blockPlace(z.x,z.y);
+ const pixels=visionPixels(source),accept=p=>visionAvailableTarget(b,p);
+ let z=visionLocal(pixels,models,x,y,32,null,accept,.54);
+ // Only extend along an actually latched axis, never jump freely across the board.
+ if(!z&&latch?.kind==='axis'&&(latch.lockX||latch.lockY))z=visionLocal(pixels,models,x,y,84,latch,accept,.57);
+ if(!visionAvailableTarget(b,z)){document.getElementById('blockSnapStatus').textContent='画像一致なし・位置を保持';return;}
+ blockPlace(z.x,z.y);
  if(before){const old=before.items[index];if(old&&(old.x!==b.x||old.y!==b.y)){blockSuppressOrigin(b,old.x,old.y);if(blockHistory.at(-1)!==before)blockHistoryPush(before);syncBlocks();}}
  blockSnapFeedback(index,'ベース精密吸着');}catch(e){console.warn('Vision precision unavailable',e);}
 }
@@ -1197,6 +1221,77 @@ function drawVisionGuide(path){
  for(const clone of clones){const p=clone.path;ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(let i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y);ctx.strokeStyle='rgba(12,27,34,.82)';ctx.lineWidth=7;ctx.stroke();ctx.strokeStyle='#70e0ba';ctx.lineWidth=5;ctx.stroke();ctx.beginPath();ctx.arc(clone.base.x,clone.base.y,7,0,Math.PI*2);ctx.fill();for(const q of p.slice(1,-1)){ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fill();}}
  ctx.lineWidth=3;ctx.beginPath();ctx.arc(event.base.x,event.base.y,VISION_RADIUS,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(event.x,event.y,5,0,Math.PI*2);ctx.fill();
  if(event.ambiguous){ctx.font='bold 16px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText('同時発動候補',event.x,event.y-12);}ctx.restore();
+}
+
+
+/* Only the immediately preceding decoded image is eligible. Its confirmed
+   geometry is a hint, not a replacement for detection on the current image. */
+let previousBoard=null,previousBoardComparison=null;
+function boardPixels(source){
+ const c=document.createElement('canvas');c.width=355;c.height=768;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(source,0,0,355,768);return q.getImageData(0,0,355,768).data;
+}
+function rememberPreviousBoard(){
+ previousBoard=null;previousBoardComparison=null;
+ const items=blockItems.filter(b=>b.active!==false&&!b.candidate).map(b=>({x:b.x,y:b.y,type:b.type}));
+ if(!img||!items.length)return;
+ try{previousBoard={pixels:boardPixels(img),items,aspect:img.naturalHeight/img.naturalWidth};}catch(e){console.warn('Previous board unavailable',e);}
+}
+function boardPixelDiff(a,b,x,y,u=x,v=y){
+ const i=(y*355+x)*4,j=(v*355+u)*4;return (Math.abs(a[i]-b[j])+Math.abs(a[i+1]-b[j+1])+Math.abs(a[i+2]-b[j+2]))/3;
+}
+function compareBoardPixels(a,b){
+ // BATTLE numeral: use its own patch, not the unchanged BATTLE heading.
+ let stage=Infinity;
+ for(let dy=-2;dy<=2;dy++)for(let dx=-1;dx<=1;dx++){
+  let sum=0;for(let y=646;y<662;y++)for(let x=13;x<29;x++)sum+=boardPixelDiff(a,b,x,y,x+dx,y+dy);stage=Math.min(stage,sum/256);
+ }
+ if(stage>8)return {same:false,stage,ratio:0,hits:0};
+ let hits=0,total=0;const quadrants=[0,0,0,0];
+ for(let y=163;y<505;y+=20)for(let x=28;x<328;x+=20){
+  let sum=0,sq=0,diff=0,n=0;
+  for(let yy=y-6;yy<y+6;yy+=2)for(let xx=x-6;xx<x+6;xx+=2){const i=(yy*355+xx)*4,g=(a[i]+a[i+1]+a[i+2])/3;sum+=g;sq+=g*g;diff+=boardPixelDiff(a,b,xx,yy);n++;}
+  if(sq/n-(sum/n)**2<144)continue;total++;
+  if(diff/n<=12){hits++;quadrants[(y>=334?2:0)+(x>=178?1:0)]++;}
+ }
+ const ratio=hits/Math.max(1,total);
+ return {same:total>=45&&hits>=28&&ratio>=.26&&quadrants.filter(n=>n>=3).length>=3,stage,ratio,hits,quadrants};
+}
+function previousBoardMatch(source){
+ if(!previousBoard||Math.abs(previousBoard.aspect-source.naturalHeight/source.naturalWidth)>.004)return null;
+ if(previousBoardComparison?.source===source)return previousBoardComparison.match;
+ const current=boardPixels(source),result=compareBoardPixels(previousBoard.pixels,current),match=result.same?{...result,current,prior:previousBoard}:null;
+ previousBoardComparison={source,match};return match;
+}
+function priorRegionChange(match,b){
+ const cx=Math.round(b.x/2),cy=Math.round(b.y/2);let sum=0,n=0;
+ for(let y=Math.max(0,cy-24);y<=Math.min(767,cy+24);y+=3)for(let x=Math.max(0,cx-24);x<=Math.min(354,cx+24);x+=3){sum+=boardPixelDiff(match.prior.pixels,match.current,x,y);n++;}
+ return sum/Math.max(1,n);
+}
+async function supplementPreviousBoard(source,found,mode,alive){
+ const match=previousBoardMatch(source);if(!match||!alive())return [];
+ const out=[],occupied=b=>blockScanExcluded(b)||[...found,...out].some(q=>sameEditor(b,q)&&Math.hypot(b.x-q.x,b.y-q.y)<45);
+ let vm=null,bm=null;
+ try{if(mode==='gimmick')vm=await getVisionModels();else bm=await loadPrecisionModels();}catch(e){console.warn('Previous board local models unavailable',e);}
+ if(!alive())return [];
+ for(const p of match.prior.items){
+  if(!alive())return [];
+  if(!inEditor(p,mode)||occupied(p))continue;
+  const charOverlap=characters.some(c=>Math.hypot(c.x-p.x,c.y-p.y)<100),changed=priorRegionChange(match,p)>18;
+  let pos={x:p.x,y:p.y},evidence=false;
+  if(p.type==='vision'&&vm){
+   const z=visionLocal(visionPixels(source),vm,p.x,p.y,10,null,q=>!occupied({...p,...q}),.56);
+   if(z){out.push({...p,x:z.x,y:z.y,score:z.score,active:true,fromPrevious:true});continue;}
+  }else if(bm){
+   const m=bm.filter(q=>q.type===p.type),loc=localPrecisionImage(source,p.x,p.y,160),cx=Math.round(p.x)-loc.ox,cy=Math.round(p.y)-loc.oy;
+   const base=precisionCandidate(loc.gr,m,cx,cy),fine=chooseFineBlock(loc.gr,m,cx,cy,6,false,false);
+   if(fine){pos={x:Math.round(p.x)+fine.dx,y:Math.round(p.y)+fine.dy};evidence=fine.score>=.65&&fine.strong>=2;}
+   evidence=evidence||base.score>=.68&&base.strong>=2;
+  }
+  // A previous raised karakuri can retract: never carry it merely because the
+  // pixels changed. All non-independently-confirmed prior items stay inactive.
+  if(!occupied({...p,...pos})&&(evidence||charOverlap||(p.type!=='karakuri'&&changed)))out.push({...p,...pos,active:false,candidate:true,fromPrevious:true});
+ }
+ return out;
 }
 
 async function recognizeBlocks(){
@@ -1222,6 +1317,9 @@ async function recognizeBlocks(){
    try{found=await detectVisionBases(source,alive);}catch(e){warnings.push('ビジョンベース');console.warn('Vision recognition unavailable',e);}
    if(!alive())return;blockScanStage('座標を確定',98,found);
   }
+  if(!alive())return;
+  blockScanStage('前の盤面を照合',98,found);
+  try{const extra=await supplementPreviousBoard(source,found,mode,alive);if(!alive())return;found.push(...extra);}catch(e){warnings.push('前盤面照合');console.warn('Previous board supplement unavailable',e);}
   if(!alive())return;
   const before=blockSnapshot();let added=0;for(const b of found){if(!inEditor(b,mode)||blockScanExcluded(b))continue;blockItems.push(b);added++;}
   blockHistoryPush(before);clearBlockScanStage();document.getElementById('blockSnapStatus').textContent=warnings.length?'一部処理を省略':added?'認識完了':'追加なし';
@@ -1686,6 +1784,7 @@ file.addEventListener('change',e=>{
     if(loadToken!==imageLoadToken){URL.revokeObjectURL(u);return;}
     diagnosticSourceFile=f;diagnosticRawOCR=null;diagnosticExportRun=0;window.rankV40Diagnostics=null;
     const existingPanel=document.getElementById('rank-v44-diagnostics');if(existingPanel)existingPanel.remove();
+    rememberPreviousBoard();
     img=im;
     rejectedRanks.clear();manualRankOverrides.clear();
     wallCalibration=calibrateWallsForImage(im);
