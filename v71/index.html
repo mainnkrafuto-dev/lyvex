@@ -313,13 +313,24 @@ html.ios-standalone header { top: 0 !important; }
 #blockPanel .block-tile{flex-basis:max(42px,calc((100% - 10px)/2.35))}
 #visionControl[hidden]{display:none!important}
 #visionBounces{accent-color:#70e0ba}
+/* r2: the rightmost detail button keeps its old half-slot width exactly:
+   old four columns, 5px gaps, then a 2px split gap. */
+.main-actions{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,calc((100% - 23px)/8))}
+.toolbar #detailToggle{font-size:10px;padding:4px 0;min-width:0}
+.display-actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+.display-actions button{padding-inline:1px;min-width:0}
+.toolbar #gimmickEdit{--action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 1v3m0 16v3M1 12h3m16 0h3'/%3E%3C/svg%3E")}
+#blockPanel .block-tile{flex-basis:max(40px,calc((100% - 5px)/2))}
+#blockPanel[data-mode="gimmick"] .block-tile{flex-basis:100%}
+#blockPanel [hidden]{display:none!important}
+@media(max-width:360px){.toolbar #detailToggle{font-size:9px}}
 </style>
 </head>
 <body>
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v71 ビジョンベース r1</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v71 編集分離 r2</span></div>
 </header>
 
 <div id="wrap">
@@ -327,21 +338,23 @@ html.ios-standalone header { top: 0 !important; }
   <div id="rankProgress" class="rank-progress" aria-live="polite"></div>
   <div id="blockInspector" hidden>
     <div class="block-preview-pair"><figure><canvas id="blockRawZoom" width="224" height="224"></canvas><figcaption>元画像</figcaption></figure><figure><canvas id="blockZoom" width="224" height="224"></canvas><figcaption>補正</figcaption></figure></div>
-    <div class="block-inspector-copy"><small>BLOCK ALIGNMENT</small><span id="blockSelectionLabel"></span><strong id="blockSnapStatus" aria-live="polite"></strong><div id="blockInfo" role="status"></div><div id="blockScanProgress" hidden role="progressbar" aria-label="ブロック認識の進行状況" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="blockScanFill"></div></div></div><button id="blockSnapToggle" aria-pressed="true">吸着 ON</button>
+    <div class="block-inspector-copy"><small id="editorHeading">BLOCK ALIGNMENT</small><span id="blockSelectionLabel"></span><strong id="blockSnapStatus" aria-live="polite"></strong><div id="blockInfo" role="status"></div><div id="blockScanProgress" hidden role="progressbar" aria-label="ブロック認識の進行状況" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="blockScanFill"></div></div></div><button id="blockSnapToggle" aria-pressed="true">吸着 ON</button>
   </div>
   <div id="dock">
     <div class="toolbar">
       <div class="main-actions">
         <label class="btn main-action" id="mainLoad">読込<input id="file" type="file" accept="image/*"></label>
         <button id="lock" class="main-action">手動調整</button>
-        <button id="blockEdit" class="main-action">ギミック</button>
-        <div class="main-split"><button id="save" class="main-action">保存</button><button id="detailToggle" class="main-action" aria-expanded="false" aria-controls="displayActions">詳細</button></div>
+        <button id="blockEdit" class="main-action" aria-expanded="false">ブロック</button>
+        <button id="gimmickEdit" class="main-action" aria-expanded="false">ギミック</button>
+        <button id="detailToggle" class="main-action" aria-expanded="false" aria-controls="displayActions">詳細</button>
       </div>
       <div id="displayActions" class="display-actions" inert aria-hidden="true">
         <button id="showWall" aria-pressed="true">壁枠 ON</button>
         <button id="widthMode" aria-pressed="false">軌道幅 OFF</button>
         <button id="autoMarkerToggle" aria-pressed="true">円表示 ON</button>
         <button id="autoMarkerSelect" aria-pressed="false">キャラ選択</button>
+        <button id="save">保存</button>
       </div>
     </div>
     <div id="blockPanel" hidden>
@@ -435,7 +448,9 @@ const TOUCH_OFFSET_CSS=126;
 
 const BLOCK_FACE=84*BASE_W/709, BLOCK_HALF_X=77.5*BASE_W/709, BLOCK_HALF_Y=77.5;
 // The crop is anchored at (354,720) in the 709×1536 calibration capture.
-let blockItems=[],blockEditing=false,blockEnabled=true,blockSelected=-1,blockPointer=null,blockNextType="normal",blockScanToken=0,blockAutoScanned=false;
+let blockItems=[],blockEditing=false,blockEnabled=true,blockSelected=-1,blockPointer=null,blockNextType="normal",blockScanToken=0;
+let editMode="block",blockAutoScanned={block:false,gimmick:false};
+const editorHistory={block:[],gimmick:[]},dpadStops=[];
 const blockImage=new Image(),karakuriImage=new Image();
 blockImage.src='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5Ojf/2wBDAQoKCg0MDRoPDxo3JR8lNzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzf/wAARCAAqACoDASIAAhEBAxEB/8QAGQAAAwEBAQAAAAAAAAAAAAAAAgUGBAMB/8QAMBAAAgEDAgQDBwQDAAAAAAAAAQIDAAQRBSESEzFRIkFxFBUjMkJhgQYzsdFSocH/xAAXAQEBAQEAAAAAAAAAAAAAAAAAAQMC/8QAGBEBAQEBAQAAAAAAAAAAAAAAAAEREgL/2gAMAwEAAhEDEQA/AFX6bjiu40drSK4lc5medcgDOwX8VWjRtICEixtTIMZQxjIqO0W7ez0+19nXDSR+Jz9PpWy1vpYZefEx52TnO/F9jW88xwqH0fSVQr7utiRtxCIVmn0PSokaeXT7cKhyW4AABTDTLxLi0W4kjMYZCTF1JI/x7iofVdW1O+u2jmVo4FfwwDoB3J8zTID1f3fcDk2thDFDn9wIAzf1UjJqFxG7Rh8hSRkjfaqSWcIu57Zz0FSVwc3EpwfnP80skFNa27S2NoUlwFQZxXS71KHTPEyCWdt1i4vCPux/5SWLVXtYUityDMVA8XRfx3rC8khlJkD5YZLkdTVDA6xqNzqcV5z29pU+Dh2CjsB5CrK7YahbrLK8Ud9w+JU2WX07GoGG5VBhF+IDu2P9Ua6gbeYSu7yP0C52FA7nRjEWbIK9xj8VNz8XOk2+o/zTRtSvLpHkuUjWNsYOcMfQefrS193Y8anfvUqxha8gTJ4/iL1yO1G2oR3QDtNh8ANxbUrnA5z7fUaAAdhWfdXDQ3qQ/LKAW6kb5oY7+2DZ3LDzYbUtwOwr3A7CndMM5LzmMry3Sx/jjJFdT7H5Tykdwo/uk+B2Fb4wOWu3kKdaY//Z';
 karakuriImage.src='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5Ojf/2wBDAQoKCg0MDRoPDxo3JR8lNzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzf/wAARCAAqACoDASIAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAwUCBAYAAf/EAC0QAAIBBAEDAgQGAwAAAAAAAAECAwAEBREhEhMxIkEGFDJhFUJRcaHBU4GR/8QAGQEAAwEBAQAAAAAAAAAAAAAAAQIDAAQF/8QAHhEAAgICAgMAAAAAAAAAAAAAAAECEQMSE1EUITH/2gAMAwEAAhEDEQA/AF+Iv7bN3t7eC1EwBCQi4XhEA54+53R7LHtlLNLmNbC3SQ+iPsbbz7moS7x63sUQWOVFjUca47KfzXnwvdCPGWwJ51/FPN0h8EFJ0xk/w0wjLddlofmFtr+6oPiY4WO/k5CfG4SKc3OXPY7fSOn7e9LJLlE9eh9jup7s6lgh0JJ5Y2xc11BaxQzW7FkeNdEFT7GncXxZipIkk65V6lB0Y/G6zcd20OMuAPzyOV+/PvS3K2ajKXgBQATvwNgfUas3Xw8+UU2a3LzxT53IROdMJABs8cRqP6pNh7mAWkKvMi6HKlgDRMvfxW2Yyk6r1TPOVi9wvpXZpPcXk7OO7JG2x/iUb/3QlHZFceR43ZpDfx9JCTxAj26hVWW7jk8zxg/Zt1nkm9Z6li4PHp81L8TnjYhILYDwdxA0nEuyvlPoY3KqMUHUg9Ty6I/ShX6s99cN3RzKx+gfqa8uchHc48wuI1cAlBGvT+41UJI2aRmDkgkndOzmb9ibMZaZ8lddlU7TSEjY2f8AtURkLkqFcIyjwCPFRk5lcnk9RrqS2GgpyMxKnsx+nxXSZSeTW4oxrxrfFCrq2zNQeLKSxjpW3i9+TsmniTY8op+YkHHjoNZura/SP2opsDR//9k=';
@@ -449,17 +464,28 @@ const blockKinds=[
  {type:'vision',label:'ビジョンベース',shortLabel:'ビジョン',id:'blockAddV',sprite:visionImage,faceW:VISION_FACE,faceH:VISION_FACE,solid:false,color:'#70e0ba',fill:'rgba(112,224,186,.12)'}
 ];
 function blockKind(type){return blockKinds.find(k=>k.type===type)||blockKinds[0];}
+function editorGroup(type){return blockKind(type).solid===false?'gimmick':'block';}
+function inEditor(item,mode=editMode){return !!item&&editorGroup(item.type)===mode;}
+function sameEditor(a,b){return !!a&&!!b&&editorGroup(a.type)===editorGroup(b.type);}
+function editorKinds(){return blockKinds.filter(k=>inEditor(k));}
+function editorItems(){return blockItems.filter(b=>inEditor(b));}
+function editorCount(mode){return blockItems.filter(b=>inEditor(b,mode)&&b.active!==false&&!b.candidate).length;}
 function blockBoxes(){return blockEnabled?blockItems.filter(b=>b.active!==false&&blockKind(b.type).solid!==false).map(b=>{const k=blockKind(b.type);return {l:b.x-k.halfX,r:b.x+k.halfX,t:b.y-k.halfY,b:b.y+k.halfY};}):[];}
 function blockActive(){return blockEnabled&&blockItems.some(b=>b.active!==false&&blockKind(b.type).solid!==false);}
-let blockDeleteMode=false,blockDeleted=[],blockHistory=[],blockScanPreview=[];
-function blockSnapshot(){return {items:blockItems.map(b=>({...b})),deleted:blockDeleted.map(b=>({...b})),selected:blockSelected};}
-function blockHistoryPush(before){if(JSON.stringify(before.items)===JSON.stringify(blockItems)&&JSON.stringify(before.deleted)===JSON.stringify(blockDeleted))return;blockHistory.push(before);if(blockHistory.length>60)blockHistory.shift();}
-function blockSuppressOrigin(b,x=b.x,y=b.y){if(!blockDeleted.some(p=>Math.hypot(p.x-x,p.y-y)<12))blockDeleted.push({x,y});}
-function blockScanExcluded(p){return blockItems.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<45)||blockDeleted.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<24);}
+let blockDeleteMode=false,blockDeleted=[],blockHistory=editorHistory.block,blockScanPreview=[];
+function blockSnapshot(){return {mode:editMode,items:blockItems.map(b=>({...b})),deleted:blockDeleted.map(b=>({...b})),selected:blockSelected};}
+function blockHistoryPush(before){
+ if(!before||before.mode!==editMode)return;
+ const own=a=>a.filter(b=>inEditor(b,before.mode)),gone=a=>a.filter(b=>b.mode===before.mode);
+ if(JSON.stringify(own(before.items))===JSON.stringify(own(blockItems))&&JSON.stringify(gone(before.deleted))===JSON.stringify(gone(blockDeleted)))return;
+ blockHistory.push(before);if(blockHistory.length>60)blockHistory.shift();
+}
+function blockSuppressOrigin(b,x=b.x,y=b.y){const mode=editorGroup(b.type);if(!blockDeleted.some(p=>p.mode===mode&&Math.hypot(p.x-x,p.y-y)<12))blockDeleted.push({x,y,mode});}
+function blockScanExcluded(p){return blockItems.some(q=>sameEditor(p,q)&&Math.hypot(q.x-p.x,q.y-p.y)<45)||blockDeleted.some(q=>q.mode===editorGroup(p.type)&&Math.hypot(q.x-p.x,q.y-p.y)<24);}
 function blockScanStage(label,percent,preview=null){
  if(preview)blockScanPreview=preview.filter(p=>!blockScanExcluded(p));
  const bar=document.getElementById('blockScanProgress');bar.hidden=false;bar.setAttribute('aria-valuenow',String(percent));document.getElementById('blockScanFill').style.width=percent+'%';
- document.getElementById('blockInspector').classList.add('scanning');document.getElementById('blockSnapStatus').textContent=label;document.getElementById('blockInfo').textContent=blockKinds.map(k=>k.label+' '+[...blockItems,...blockScanPreview].filter(b=>b.type===k.type&&!b.candidate).length).join('・')+'｜候補 '+[...blockItems,...blockScanPreview].filter(b=>b.candidate).length;draw();
+ document.getElementById('blockInspector').classList.add('scanning');document.getElementById('blockSnapStatus').textContent=label;document.getElementById('blockInfo').textContent=editorKinds().map(k=>k.label+' '+[...blockItems,...blockScanPreview].filter(b=>b.type===k.type&&!b.candidate).length).join('・')+'｜候補 '+[...blockItems,...blockScanPreview].filter(b=>inEditor(b)&&b.candidate).length;draw();
 }
 function clearBlockScanStage(){blockScanPreview=[];document.getElementById('blockScanProgress').hidden=true;document.getElementById('blockInspector').classList.remove('scanning');}
 function initBlockPalette(){const p=document.getElementById('blockPalette');for(const kind of blockKinds){const btn=document.createElement('button');btn.id=kind.id;btn.className='block-tile';const image=document.createElement('img');image.src=kind.sprite.src;image.alt='';const label=document.createElement('span');label.textContent=kind.shortLabel||kind.label;btn.setAttribute('aria-label',kind.label+'を追加');const plus=document.createElement('strong');plus.textContent='＋';btn.append(image,label,plus);btn.onclick=()=>addManualBlock(kind.type);p.append(btn);}}
@@ -468,17 +494,26 @@ function syncBlocks(){
  const dock=document.getElementById('dock'),sel=blockItems[blockSelected],busy=document.getElementById('blockRead').disabled;
  blockPanel.hidden=!blockEditing;dock.classList.toggle('block-workspace',blockEditing);blockPanel.classList.toggle('deleting',blockDeleteMode);
  document.getElementById('visionControl').hidden=blockEditing||visionBases().length<2;
- blockEdit.setAttribute('aria-expanded',String(blockEditing));blockEdit.classList.toggle('primary',blockEditing);
- blockEdit.textContent=blockItems.length?'ギミック '+blockItems.filter(b=>b.active!==false&&!b.candidate).length+(blockEnabled?'':' OFF'):'ギミック';
+ const blockOpen=blockEditing&&editMode==='block',gimmickOpen=blockEditing&&editMode==='gimmick',gimmickEdit=document.getElementById('gimmickEdit');
+ blockPanel.dataset.mode=editMode;
+ blockEdit.setAttribute('aria-expanded',String(blockOpen));blockEdit.classList.toggle('primary',blockOpen);
+ gimmickEdit.setAttribute('aria-expanded',String(gimmickOpen));gimmickEdit.classList.toggle('primary',gimmickOpen);
+ const bc=editorCount('block'),gc=editorCount('gimmick');
+ blockEdit.textContent='ブロック'+(bc?' '+bc:'')+(blockEnabled?'':' OFF');
+ gimmickEdit.textContent='ギミック'+(gc?' '+gc:'');
+ blockEnable.hidden=editMode!=='block';
+ document.getElementById('editorHeading').textContent=editMode==='block'?'BLOCK ALIGNMENT':'GIMMICK ALIGNMENT';
+ document.getElementById('blockRead').setAttribute('aria-label',editMode==='block'?'ブロックを読み込む':'ギミックを読み込む');
+ document.getElementById('blockPalette').setAttribute('aria-label',editMode==='block'?'ブロック追加':'ギミック追加');
  blockEnable.textContent='判定 '+(blockEnabled?'ON':'OFF');blockEnable.setAttribute('aria-pressed',String(blockEnabled));
- document.getElementById('blockInfo').textContent=blockKinds.map(k=>k.label+' '+blockItems.filter(b=>b.type===k.type&&!b.candidate).length).join('・')+(blockItems.some(b=>b.candidate)?'｜候補 '+blockItems.filter(b=>b.candidate).length:'');
+ document.getElementById('blockInfo').textContent=editorKinds().map(k=>k.label+' '+blockItems.filter(b=>b.type===k.type&&!b.candidate).length).join('・')+(editorItems().some(b=>b.candidate)?'｜候補 '+editorItems().filter(b=>b.candidate).length:'');
  const inspecting=blockEditing,inspector=document.getElementById('blockInspector');
  inspector.hidden=!inspecting;inspector.classList.toggle('no-selection',!sel||blockDeleteMode);document.getElementById('rankProgress').classList.toggle('block-inspecting',inspecting);
- document.getElementById('blockSelectionLabel').textContent=blockDeleteMode?'削除モード':sel?(blockKinds.find(k=>k.type===sel.type)?.label||'ブロック')+' '+(blockSelected+1)+' / '+blockItems.length:'ギミック編集';
+ document.getElementById('blockSelectionLabel').textContent=blockDeleteMode?'削除モード':sel?(blockKinds.find(k=>k.type===sel.type)?.label||'ブロック')+' '+(editorItems().indexOf(sel)+1)+' / '+editorItems().length:(editMode==='block'?'ブロック編集':'ギミック編集');
  const snap=document.getElementById('blockSnapToggle');snap.textContent='吸着 '+(blockSnapEnabled?'ON':'OFF');snap.setAttribute('aria-pressed',String(blockSnapEnabled));snap.disabled=busy;
  const del=document.getElementById('blockDelete');del.textContent=blockDeleteMode?'削除中':'削除モード';del.setAttribute('aria-pressed',String(blockDeleteMode));del.disabled=busy;
  document.getElementById('blockUndo').disabled=busy||!blockHistory.length;
- for(const k of blockKinds)document.getElementById(k.id).disabled=busy;
+ for(const k of blockKinds){const tile=document.getElementById(k.id);tile.hidden=!inEditor(k);tile.disabled=busy;}
  for(const id of ['blockLeft','blockRight','blockUp','blockDown'])document.getElementById(id).disabled=busy||!sel||blockDeleteMode;
 
 }
@@ -507,9 +542,9 @@ function drawBlocks(){
   if(blockDeleteMode){ctx.fillStyle='#ad4355';ctx.beginPath();ctx.arc(x+fw-11,y+11,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+fw-16,y+6);ctx.lineTo(x+fw-6,y+16);ctx.moveTo(x+fw-6,y+6);ctx.lineTo(x+fw-16,y+16);ctx.stroke();}
   else if(b.candidate){ctx.font='bold 15px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText('確認候補',b.x,b.y+5);}
  };
- blockItems.forEach((b,i)=>{if(i!==blockSelected)paint(b,i);});
- if(blockItems[blockSelected])paint(blockItems[blockSelected],blockSelected);
- for(const b of blockScanPreview)paint(b,-1);
+ blockItems.forEach((b,i)=>{if(inEditor(b)&&i!==blockSelected)paint(b,i);});
+ if(inEditor(blockItems[blockSelected]))paint(blockItems[blockSelected],blockSelected);
+ for(const b of blockScanPreview)if(inEditor(b))paint(b,-1);
  const selected=blockItems[blockSelected],latch=blockGesture?.latch;
  if(selected&&!blockDeleteMode&&blockSnapEnabled&&(latch?.kind==='grid'||latch?.kind==='axis')){
   ctx.save();ctx.strokeStyle='rgba(112,224,186,.68)';ctx.lineWidth=1.5;ctx.setLineDash([5,5]);ctx.beginPath();
@@ -534,6 +569,7 @@ function blockLattice(items){
  return {known,px:xs.length?blockMedian(xs):88,py:ys.length?blockMedian(ys):88};
 }
 function blockGridTarget(items,selected,x,y,r=BLOCK_SNAP_ENTER){
+ items=items.filter(q=>inEditor(q,'block'));
  const {known,px,py}=blockLattice(items.filter(q=>q!==selected));
  const occupied=(p)=>items.some(q=>q!==selected&&Math.abs(p.x-q.x)<BLOCK_FACE*.85&&Math.abs(p.y-q.y)<84*.85);
  const valid=p=>p.x>=0&&p.x<=BASE_W&&p.y>=WALL.T-BLOCK_HALF_Y&&p.y<=WALL.B+BLOCK_HALF_Y&&!occupied(p);
@@ -564,7 +600,7 @@ function blockGridTarget(items,selected,x,y,r=BLOCK_SNAP_ENTER){
 let blockLiveModels=null;
 function warmBlockSnap(){
  const source=img;if(!source)return;
- getVisionModels().then(()=>{if(img===source)visionPixels(source);}).catch(e=>console.warn('Vision model warmup',e));
+ if(editMode==='gimmick'){getVisionModels().then(()=>{if(img===source)visionPixels(source);}).catch(e=>console.warn('Vision model warmup',e));return;}
  getBlockModels().then(m=>{if(img===source){blockLiveModels=m;getBlockEdgeSource(source);}}).catch(e=>console.warn('Snap model warmup',e));
 }
 function blockImageTarget(b,x,y,r){
@@ -572,7 +608,7 @@ function blockImageTarget(b,x,y,r){
  const gr=getBlockEdgeSource(img).gr;let best=null;
  for(const m of blockLiveModels.filter(m=>m.type===b.type)){
   const p=edgeSearchLocal(gr,m.model,x,y,Math.ceil(r/2));
-  if(p.score<.65||Math.hypot(p.x-x,p.y-y)>r||p.x<0||p.x>BASE_W||p.y<WALL.T-BLOCK_HALF_Y||p.y>WALL.B+BLOCK_HALF_Y||blockItems.some(q=>q!==b&&Math.hypot(p.x-q.x,p.y-q.y)<45))continue;
+  if(p.score<.65||Math.hypot(p.x-x,p.y-y)>r||p.x<0||p.x>BASE_W||p.y<WALL.T-BLOCK_HALF_Y||p.y>WALL.B+BLOCK_HALF_Y||blockItems.some(q=>q!==b&&sameEditor(q,b)&&Math.hypot(p.x-q.x,p.y-q.y)<45))continue;
   if(!best||p.score>best.score)best={...p,kind:'image',label:'画像に吸着'};
  }
  return best;
@@ -588,7 +624,7 @@ function liveBlockTarget(g,b,x,y,now){
     const nx=lx?prior.x:x,ny=ly?prior.y:y;
     const next=blockGridTarget(blockItems,b,nx,ny);
     if(next?.kind==='grid'&&Math.hypot(next.x-x,next.y-y)<=BLOCK_SNAP_EXIT){g.latch=next;return next;}
-    const overlaps=blockItems.some(q=>q!==b&&Math.abs(nx-q.x)<BLOCK_FACE*.85&&Math.abs(ny-q.y)<84*.85);
+    const overlaps=blockItems.some(q=>q!==b&&sameEditor(q,b)&&Math.abs(nx-q.x)<BLOCK_FACE*.85&&Math.abs(ny-q.y)<84*.85);
     if(!overlaps){g.latch={...prior,x:nx,y:ny,lockX:lx,lockY:ly};return g.latch;}
    }
   }else if(Math.hypot(x-prior.x,y-prior.y)<=BLOCK_SNAP_EXIT)return prior;
@@ -606,7 +642,7 @@ function liveBlockTarget(g,b,x,y,now){
 
 function blockHit(p){
  let best=-1,dist=Infinity;
- blockItems.forEach((b,i)=>{const dx=Math.abs(b.x-p.x),dy=Math.abs(b.y-p.y),d=Math.hypot(dx,dy);if((b.type==='vision'?d<=VISION_RADIUS+8:dx<=BLOCK_FACE/2+8&&dy<=50)&&d<dist){best=i;dist=d;}});
+ blockItems.forEach((b,i)=>{if(!inEditor(b))return;const dx=Math.abs(b.x-p.x),dy=Math.abs(b.y-p.y),d=Math.hypot(dx,dy);if((b.type==='vision'?d<=VISION_RADIUS+8:dx<=BLOCK_FACE/2+8&&dy<=50)&&d<dist){best=i;dist=d;}});
  return best;
 }
 function blockCharacterHit(p,hit){if(blockDeleteMode)return null;let best=null,dist=Infinity;for(const c of characters){const d=Math.hypot(p.x-c.x,p.y-c.y),onRing=Math.abs(d-ball.r)<=14, onLabel=Math.abs(p.x-c.x)<=38&&Math.abs(p.y-(c.y-ball.r-9))<=12;if((hit<0?d<=ball.r+12||onLabel:onRing||onLabel)&&d<dist){best=c.label;dist=d;}}return best;}
@@ -651,32 +687,48 @@ function blockUp(e){
 }
 function cancelBlockGesture(){blockPointer=null;blockGesture=null;invalidateBlockSnap();}
 function addManualBlock(type){
- if(!blockEditing||document.getElementById('blockRead').disabled)return;
+ if(!blockEditing||editorGroup(type)!==editMode||document.getElementById('blockRead').disabled)return;
  const before=blockSnapshot();blockDeleteMode=false;
  const cx=(WALL.L+WALL.R)/2,cy=(WALL.T+WALL.B)/2;
  let best={x:cx,y:cy},dist=Infinity;
  for(let y=WALL.T+45;y<=WALL.B-45;y+=42)for(let x=WALL.L+45;x<=WALL.R-45;x+=42){
   const d=Math.hypot(x-cx,y-cy);
-  if(d<dist&&!blockItems.some(b=>Math.abs(b.x-x)<82&&Math.abs(b.y-y)<82)){best={x,y};dist=d;}
+  if(d<dist&&!editorItems().some(b=>Math.abs(b.x-x)<82&&Math.abs(b.y-y)<82)){best={x,y};dist=d;}
  }
- if(!blockItems.some(b=>Math.abs(b.x-cx)<82&&Math.abs(b.y-cy)<82))best={x:cx,y:cy};
- if(blockItems.some(b=>Math.abs(b.x-best.x)<82&&Math.abs(b.y-best.y)<82)){document.getElementById('blockSnapStatus').textContent='空き位置がありません';return;}
+ if(!editorItems().some(b=>Math.abs(b.x-cx)<82&&Math.abs(b.y-cy)<82))best={x:cx,y:cy};
+ if(editorItems().some(b=>Math.abs(b.x-best.x)<82&&Math.abs(b.y-best.y)<82)){document.getElementById('blockSnapStatus').textContent='空き位置がありません';return;}
  blockItems.push({...best,type,active:true});blockHistoryPush(before);blockSelected=blockItems.length-1;blockAdding=false;cancelBlockGesture();syncBlocks();draw();
 }
-function removeBlockAt(i){if(i<0||i>=blockItems.length)return;const before=blockSnapshot();blockSuppressOrigin(blockItems[i]);blockItems.splice(i,1);blockSelected=-1;blockHistoryPush(before);invalidateBlockSnap();syncBlocks();}
-function undoBlockDelete(){if(!blockHistory.length)return;cancelBlockGesture();const before=blockHistory.pop();blockItems=before.items.map(b=>({...b}));blockDeleted=before.deleted.map(b=>({...b}));blockSelected=blockDeleteMode?-1:Math.min(before.selected,blockItems.length-1);syncBlocks();draw();}
-function blockFinish(){blockScanToken++;clearBlockScanStage();setBlockReadBusy(false);blockEditing=false;blockDeleteMode=false;blockAdding=false;cancelBlockGesture();blockSelected=-1;syncBlocks();draw();}
-blockEdit.onclick=()=>{if(blockEditing){blockFinish();return;}if(!img)return;dragging=null;blockEditing=true;blockDeleteMode=false;blockSelected=-1;cancelBlockGesture();warmBlockSnap();syncBlocks();draw();if(!blockAutoScanned)recognizeBlocks();};
+function removeBlockAt(i){if(!inEditor(blockItems[i]))return;const before=blockSnapshot();blockSuppressOrigin(blockItems[i]);blockItems.splice(i,1);blockSelected=-1;blockHistoryPush(before);invalidateBlockSnap();syncBlocks();}
+function undoBlockDelete(){
+ if(!blockHistory.length)return;cancelBlockGesture();const before=blockHistory.pop();
+ const restored=before.items.filter(b=>inEditor(b)).map(b=>({...b}));
+ const oldSelected=before.items[before.selected],ownIndex=before.items.filter((b,i)=>i<before.selected&&inEditor(b)).length;
+ blockItems=blockItems.filter(b=>!inEditor(b)).concat(restored);
+ blockDeleted=blockDeleted.filter(b=>b.mode!==editMode).concat(before.deleted.filter(b=>b.mode===editMode).map(b=>({...b})));
+ blockSelected=!blockDeleteMode&&inEditor(oldSelected)?blockItems.indexOf(restored[ownIndex]):-1;
+ syncBlocks();draw();
+}
+function blockFinish(){dpadStops.forEach(stop=>stop());blockScanToken++;clearBlockScanStage();setBlockReadBusy(false);blockEditing=false;blockDeleteMode=false;blockAdding=false;cancelBlockGesture();blockSelected=-1;syncBlocks();draw();}
+function openEditor(mode){
+ if(!img)return;
+ if(blockEditing){const same=mode===editMode;blockFinish();if(same)return;}
+ editMode=mode;blockHistory=editorHistory[mode];dragging=null;blockEditing=true;blockDeleteMode=false;blockSelected=-1;cancelBlockGesture();warmBlockSnap();syncBlocks();draw();
+ if(!blockAutoScanned[mode])recognizeBlocks();
+}
+blockEdit.onclick=()=>openEditor('block');
+document.getElementById('gimmickEdit').onclick=()=>openEditor('gimmick');
 initBlockPalette();
 document.getElementById('blockDelete').onclick=()=>{blockDeleteMode=!blockDeleteMode;blockSelected=-1;cancelBlockGesture();syncBlocks();draw();};
 document.getElementById('blockUndo').onclick=undoBlockDelete;
-blockEnable.onclick=()=>{blockEnabled=!blockEnabled;syncBlocks();draw();};
+blockEnable.onclick=()=>{if(editMode!=='block')return;blockEnabled=!blockEnabled;syncBlocks();draw();};
 document.getElementById('blockDone').onclick=blockFinish;
 document.getElementById('blockClose').onclick=blockFinish;
 for(const [id,dx,dy] of [['blockLeft',-1,0],['blockRight',1,0],['blockUp',0,-1],['blockDown',0,1]]){
  const btn=document.getElementById(id);let delay=null,repeat=null,before=null;
- const step=()=>{const b=blockItems[blockSelected];if(blockEditing&&b&&!blockDeleteMode&&!btn.disabled&&before?.selected===blockSelected){invalidateBlockSnap();blockPlace(b.x+dx,b.y+dy);draw();}};
+ const step=()=>{const b=blockItems[blockSelected];if(blockEditing&&b&&!blockDeleteMode&&!btn.disabled&&before?.mode===editMode&&before?.selected===blockSelected){invalidateBlockSnap();blockPlace(b.x+dx,b.y+dy);draw();}};
  const stop=()=>{clearTimeout(delay);clearInterval(repeat);delay=repeat=null;if(before){const old=before.items[before.selected],b=blockItems[before.selected];if(old&&b&&(old.x!==b.x||old.y!==b.y))blockSuppressOrigin(b,old.x,old.y);blockHistoryPush(before);before=null;syncBlocks();}};
+ dpadStops.push(stop);
  btn.addEventListener('pointerdown',e=>{if(btn.disabled||e.button!==undefined&&e.button!==0)return;e.preventDefault();stop();before=blockSnapshot();try{btn.setPointerCapture(e.pointerId);}catch(_){}step();delay=setTimeout(()=>{repeat=setInterval(step,75);},350);});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(event,stop);
  btn.addEventListener('contextmenu',e=>e.preventDefault());btn.addEventListener('click',e=>{if(e.detail===0){before=blockSnapshot();step();stop();}});
@@ -949,7 +1001,7 @@ function symmetryProposals(items,b,x,y,range=24){
  for(const axis of ['x','y'])for(const g of axes[axis]){
   for(const q of known){
    const p={x:q.x,y:q.y};p[axis]=2*g.center-q[axis];
-   if(Math.abs(p[axis]-q[axis])<150||Math.hypot(p.x-x,p.y-y)>range||p.x<0||p.x>BASE_W||p.y<WALL.T-BLOCK_HALF_Y||p.y>WALL.B+BLOCK_HALF_Y||items.some(o=>o!==b&&Math.hypot(o.x-p.x,o.y-p.y)<45))continue;
+   if(Math.abs(p[axis]-q[axis])<150||Math.hypot(p.x-x,p.y-y)>range||p.x<0||p.x>BASE_W||p.y<WALL.T-BLOCK_HALF_Y||p.y>WALL.B+BLOCK_HALF_Y||items.some(o=>o!==b&&sameEditor(o,b)&&Math.hypot(o.x-p.x,o.y-p.y)<45))continue;
    const same=g.type===b.type,independent=g.pairs.filter(v=>v.a!==q&&v.b!==q).length;
    if(!same&&g.pairs.length<2)continue;
    out.push({...p,axis,same,independent,support:g.pairs.length,kind:'symmetry',label:'対称位置に吸着',anchor:{x:q.x,y:q.y},center:g.center});
@@ -1023,9 +1075,9 @@ async function finishBlockPrecision(latch,before=null){
   const base=precisionCandidate(gr,models,cx,cy),fine=chooseFineBlock(gr,models,cx,cy,9,lockX,lockY);
   let target=fine?{x:lockX?x:Math.round(x)+fine.dx,y:lockY?y:Math.round(y)+fine.dy,score:fine.score,label:'精密吸着'}:null;
   const proposals=symmetryProposals(blockItems,b,released.x,released.y,30);
-  const mirrored=searchSymmetry(source,models,proposals,released.x,released.y,blockItems,b);
+  const mirrored=searchSymmetry(source,models,proposals,released.x,released.y,editorItems(),b);
   if(mirrored&&(!lockX||Math.abs(mirrored.x-x)<.6)&&(!lockY||Math.abs(mirrored.y-y)<.6)&&mirrored.score>=Math.max(base.score-(mirrored.same&&mirrored.independent>0?.09:.025),target?target.score-(mirrored.same&&mirrored.independent>0?.09:.025):0)&&Math.hypot(mirrored.x-x,mirrored.y-y)<=24)target={...mirrored,x:lockX?x:mirrored.x,y:lockY?y:mirrored.y};
-  if(target&& !blockItems.some(p=>p!==b&&Math.hypot(p.x-target.x,p.y-target.y)<45)){
+  if(target&& !blockItems.some(p=>p!==b&&sameEditor(p,b)&&Math.hypot(p.x-target.x,p.y-target.y)<45)){
    blockPlace(target.x,target.y);if(before){const old=before.items[index];if(old&&(old.x!==b.x||old.y!==b.y)){blockSuppressOrigin(b,old.x,old.y);if(blockHistory[blockHistory.length-1]!==before)blockHistoryPush(before);syncBlocks();}}blockSymmetryGuide=target.anchor?{anchor:target.anchor,axis:target.axis,center:target.center}:null;blockSnapFeedback(index,target.label);return;
   }
   document.getElementById('blockSnapStatus').textContent=base.score>=.65&&base.strong>=2?'精密照合済み':'位置を保持';
@@ -1113,7 +1165,7 @@ async function detectVisionBases(source,alive=()=>true){
  return out;
 }
 function visionAxisTarget(b,x,y){const peers=blockItems.filter(q=>q!==b&&q.type==='vision'&&q.active!==false&&!q.candidate);const nearest=(axis,other)=>peers.filter(q=>Math.abs(q[axis]-(axis==='x'?x:y))<=10&&Math.abs(q[other]-(other==='x'?x:y))>=70).sort((a,c)=>Math.abs(a[axis]-(axis==='x'?x:y))-Math.abs(c[axis]-(axis==='x'?x:y)))[0];const ax=nearest('x','y'),ay=nearest('y','x');if(!ax&&!ay)return null;const z={x:ax?ax.x:x,y:ay?ay.y:y,kind:'axis',label:'ベースに整列',lockX:!!ax,lockY:!!ay};return visionAvailableTarget(b,z)?z:null;}
-function visionAvailableTarget(b,z){return z&&z.x>=WALL.L&&z.x<=WALL.R&&z.y>=WALL.T&&z.y<=WALL.B&&!blockItems.some(q=>q!==b&&Math.hypot(q.x-z.x,q.y-z.y)<45);}
+function visionAvailableTarget(b,z){return z&&z.x>=WALL.L&&z.x<=WALL.R&&z.y>=WALL.T&&z.y<=WALL.B&&!blockItems.some(q=>q!==b&&sameEditor(q,b)&&Math.hypot(q.x-z.x,q.y-z.y)<45);}
 function liveVisionTarget(g,b,x,y,now){
  if(g.latch?.kind==='image'&&Math.hypot(x-g.latch.x,y-g.latch.y)<=36)return g.latch;
  if(visionModels&&img&&now-(g.lastImageAt??-Infinity)>=65){g.lastImageAt=now;const z=visionLocal(visionPixels(img),visionModels,x,y,24);if(visionAvailableTarget(b,z)&&z.score>=.58){g.latch={...z,kind:'image',label:'ベースに吸着'};return g.latch;}}
@@ -1126,7 +1178,7 @@ async function finishVisionPrecision(b,index,before){
  if(before){const old=before.items[index];if(old&&(old.x!==b.x||old.y!==b.y)){blockSuppressOrigin(b,old.x,old.y);if(blockHistory.at(-1)!==before)blockHistoryPush(before);syncBlocks();}}
  blockSnapFeedback(index,'ベース精密吸着');}catch(e){console.warn('Vision precision unavailable',e);}
 }
-function visionBases(){return blockEnabled?blockItems.filter(b=>b.type==='vision'&&b.active!==false&&!b.candidate):[];}
+function visionBases(){return blockItems.filter(b=>b.type==='vision'&&b.active!==false&&!b.candidate);}
 function visionEntry(a,b,v,r=VISION_RADIUS){
  const dx=b.x-a.x,dy=b.y-a.y,px=a.x-v.x,py=a.y-v.y,A=dx*dx+dy*dy,B=2*(px*dx+py*dy),C=px*px+py*py-r*r;
  if(A<1e-12)return null;if(C<=0)return 0;const D=B*B-4*A*C;if(D<0)return null;const t=(-B-Math.sqrt(D))/(2*A);return t>=0&&t<=1?t:null;
@@ -1149,13 +1201,15 @@ function drawVisionGuide(path){
 
 async function recognizeBlocks(){
  if(!img||!blockEditing||document.getElementById('blockRead').disabled)return;
- const token=++blockScanToken,source=img,button=document.getElementById('blockRead'),warnings=[];
- setBlockReadBusy(true);blockDeleteMode=false;cancelBlockGesture();syncBlocks();blockScanStage('ブロックを探索中',10);
+ const token=++blockScanToken,source=img,mode=editMode,warnings=[];
+ setBlockReadBusy(true);blockDeleteMode=false;cancelBlockGesture();syncBlocks();blockScanStage(mode==='block'?'ブロックを探索中':'ギミックを探索中',10);
  try{
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-  const alive=()=>token===blockScanToken&&source===img&&blockEditing;
+  const alive=()=>token===blockScanToken&&source===img&&blockEditing&&mode===editMode;
   if(!alive())return;
-  let found=[];try{found=await detectPartialBlocks(source,alive);}catch(e){warnings.push('ブロック基本照合');console.warn('Block detector unavailable; other recognition continues',e);}
+  let found=[];
+  if(mode==='block'){
+  try{found=await detectPartialBlocks(source,alive);}catch(e){warnings.push('ブロック基本照合');console.warn('Block detector unavailable; other recognition continues',e);}
   if(!alive())return;blockScanStage('輪郭・隠れた部分を照合',48,found);
   try{const models=await getBlockModels();const k=models.find(m=>m.type==='karakuri');if(k&&alive()){const more=await findOverlayBlocks(getBlockEdgeSource(source).gr,k.model,found,alive);if(alive())found.push(...more);}}catch(e){warnings.push('輪郭');console.warn('Outline supplement failed; original detector retained',e);}
   if(!alive())return;blockScanStage('対称配置を確認',70,found);
@@ -1163,19 +1217,22 @@ async function recognizeBlocks(){
   if(!alive())return;blockScanStage('座標を精密補正',84,found);
   try{found=await refineRecognizedBlocks(source,found,alive,(done,total,preview)=>{if(alive())blockScanStage('精密補正 '+done+'/'+total,84+Math.round(14*done/total),preview);});}catch(e){warnings.push('精密補正');console.warn('Precision supplement unavailable',e);}
   if(!alive())return;
-  blockScanStage('ビジョンベースを探索',98,found);
-  try{const vision=await detectVisionBases(source,alive);if(!alive())return;for(const v of vision){if(!found.some(b=>Math.hypot(b.x-v.x,b.y-v.y)<45&&!b.candidate)){found=found.filter(b=>Math.hypot(b.x-v.x,b.y-v.y)>=45);found.push(v);}}}catch(e){warnings.push('ビジョンベース');console.warn('Vision recognition unavailable',e);}
+  }else{
+   blockScanStage('ビジョンベースを探索',35);
+   try{found=await detectVisionBases(source,alive);}catch(e){warnings.push('ビジョンベース');console.warn('Vision recognition unavailable',e);}
+   if(!alive())return;blockScanStage('座標を確定',98,found);
+  }
   if(!alive())return;
-  const before=blockSnapshot();let added=0;for(const b of found){if(blockScanExcluded(b))continue;blockItems.push(b);added++;}
+  const before=blockSnapshot();let added=0;for(const b of found){if(!inEditor(b,mode)||blockScanExcluded(b))continue;blockItems.push(b);added++;}
   blockHistoryPush(before);clearBlockScanStage();document.getElementById('blockSnapStatus').textContent=warnings.length?'一部処理を省略':added?'認識完了':'追加なし';
-  blockAutoScanned=warnings.length===0;blockSelected=-1;blockAdding=false;syncBlocks();draw();
-  document.getElementById('blockInfo').textContent=blockKinds.map(k=>k.label+' '+blockItems.filter(b=>b.type===k.type&&!b.candidate).length).join('・')+'｜候補 '+blockItems.filter(b=>b.candidate).length+'（追加 '+added+'）'+(warnings.length?'｜未完了: '+warnings.join('・'):'');
+  blockAutoScanned[mode]=warnings.length===0;blockSelected=-1;blockAdding=false;syncBlocks();draw();
+  document.getElementById('blockInfo').textContent=editorKinds().map(k=>k.label+' '+blockItems.filter(b=>b.type===k.type&&!b.candidate).length).join('・')+'｜候補 '+editorItems().filter(b=>b.candidate).length+'（追加 '+added+'）'+(warnings.length?'｜未完了: '+warnings.join('・'):'');
  }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='認識エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
  finally{if(token===blockScanToken){clearBlockScanStage();const info=document.getElementById('blockInfo').textContent;setBlockReadBusy(false);syncBlocks();document.getElementById('blockInfo').textContent=info;draw();}}
 }
 document.getElementById('blockRead').onclick=recognizeBlocks;
 
-function resetBlocks(){blockAutoScanned=false;blockEdgeCache=null;blockLiveModels=null;visionCache=null;blockScanToken++;setBlockReadBusy(false);blockNextType="normal";blockItems=[];blockDeleted=[];blockHistory=[];clearBlockScanStage();blockDeleteMode=false;blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
+function resetBlocks(){dpadStops.forEach(stop=>stop());blockAutoScanned={block:false,gimmick:false};blockEdgeCache=null;blockLiveModels=null;visionCache=null;blockScanToken++;setBlockReadBusy(false);blockNextType="normal";blockItems=[];blockDeleted=[];editorHistory.block.length=0;editorHistory.gimmick.length=0;editMode='block';blockHistory=editorHistory.block;clearBlockScanStage();blockDeleteMode=false;blockSelected=-1;blockEditing=false;blockAdding=false;cancelBlockGesture();blockEnabled=true;syncBlocks();}
 
 function blockTrace(x,y,ax,ay,n,maxLen,wall,boxes){
  const eps=1e-7, tie=1e-6, points=[{x,y}]; let dx=ax-x,dy=ay-y,d=Math.hypot(dx,dy);
