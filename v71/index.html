@@ -346,7 +346,7 @@ html.ios-standalone header { top: 0 !important; }
     </div>
     <div id="blockPanel" hidden>
       <div class="block-controller">
-        <button id="blockRead" aria-busy="false"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 10V4h6m8 0h6v6m0 8v6h-6m-8 0H4v-6M8 14h12"/></svg><span id="blockReadLabel">読み込み</span></button>
+        <button id="blockRead" aria-label="ギミックを読み込む" aria-busy="false"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 10V4h6m8 0h6v6m0 8v6h-6m-8 0H4v-6M8 14h12"/></svg><span id="blockReadLabel">読み込み</span></button>
         <div class="block-palette" id="blockPalette" aria-label="ギミック追加"></div>
         <div class="block-dpad"><button id="blockUp" aria-label="上へ1px">▲</button><button id="blockLeft" aria-label="左へ1px">◀</button><span class="block-dpad-center">1px</span><button id="blockRight" aria-label="右へ1px">▶</button><button id="blockDown" aria-label="下へ1px">▼</button><button id="blockClose" class="block-corner" aria-label="ブロック編集を閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><button id="blockUndo" class="block-corner" aria-label="直前の編集を取り消す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12" transform="translate(1 -2)"/></svg></button></div>
       </div>
@@ -467,7 +467,7 @@ function setBlockReadBusy(busy){const button=document.getElementById('blockRead'
 function syncBlocks(){
  const dock=document.getElementById('dock'),sel=blockItems[blockSelected],busy=document.getElementById('blockRead').disabled;
  blockPanel.hidden=!blockEditing;dock.classList.toggle('block-workspace',blockEditing);blockPanel.classList.toggle('deleting',blockDeleteMode);
- document.getElementById('visionControl').hidden=blockEditing||!blockItems.some(b=>b.type==='vision'&&b.active!==false&&!b.candidate);
+ document.getElementById('visionControl').hidden=blockEditing||visionBases().length<2;
  blockEdit.setAttribute('aria-expanded',String(blockEditing));blockEdit.classList.toggle('primary',blockEditing);
  blockEdit.textContent=blockItems.length?'ギミック '+blockItems.filter(b=>b.active!==false&&!b.candidate).length+(blockEnabled?'':' OFF'):'ギミック';
  blockEnable.textContent='判定 '+(blockEnabled?'ON':'OFF');blockEnable.setAttribute('aria-pressed',String(blockEnabled));
@@ -1112,11 +1112,13 @@ async function detectVisionBases(source,alive=()=>true){
  for(const q of candidates){if(used.some(b=>Math.hypot(b.x-q.x,b.y-q.y)<52))continue;used.push(q);const z=visionLocal(p,models,q.x,q.y,6);if(!z||out.some(b=>Math.hypot(b.x-z.x,b.y-z.y)<65))continue;out.push({type:'vision',x:z.x,y:z.y,active:true,score:z.score});if(out.length>=16)break;}
  return out;
 }
+function visionAxisTarget(b,x,y){const peers=blockItems.filter(q=>q!==b&&q.type==='vision'&&q.active!==false&&!q.candidate);const nearest=(axis,other)=>peers.filter(q=>Math.abs(q[axis]-(axis==='x'?x:y))<=10&&Math.abs(q[other]-(other==='x'?x:y))>=70).sort((a,c)=>Math.abs(a[axis]-(axis==='x'?x:y))-Math.abs(c[axis]-(axis==='x'?x:y)))[0];const ax=nearest('x','y'),ay=nearest('y','x');if(!ax&&!ay)return null;const z={x:ax?ax.x:x,y:ay?ay.y:y,kind:'axis',label:'ベースに整列',lockX:!!ax,lockY:!!ay};return visionAvailableTarget(b,z)?z:null;}
 function visionAvailableTarget(b,z){return z&&z.x>=WALL.L&&z.x<=WALL.R&&z.y>=WALL.T&&z.y<=WALL.B&&!blockItems.some(q=>q!==b&&Math.hypot(q.x-z.x,q.y-z.y)<45);}
 function liveVisionTarget(g,b,x,y,now){
- if(g.latch&&Math.hypot(x-g.latch.x,y-g.latch.y)<=36)return g.latch;
- g.latch=null;if(!visionModels||!img||now-(g.lastImageAt??-Infinity)<65)return {x,y};g.lastImageAt=now;
- const z=visionLocal(visionPixels(img),visionModels,x,y,24);if(visionAvailableTarget(b,z)&&z.score>=.58){g.latch={...z,kind:'image',label:'ベースに吸着'};return g.latch;}return {x,y};
+ if(g.latch?.kind==='image'&&Math.hypot(x-g.latch.x,y-g.latch.y)<=36)return g.latch;
+ if(visionModels&&img&&now-(g.lastImageAt??-Infinity)>=65){g.lastImageAt=now;const z=visionLocal(visionPixels(img),visionModels,x,y,24);if(visionAvailableTarget(b,z)&&z.score>=.58){g.latch={...z,kind:'image',label:'ベースに吸着'};return g.latch;}}
+ if(g.latch?.kind==='axis'){const a=g.latch,lockX=a.lockX&&Math.abs(x-a.x)<=18,lockY=a.lockY&&Math.abs(y-a.y)<=18,z={...a,x:lockX?a.x:x,y:lockY?a.y:y,lockX,lockY};if((lockX||lockY)&&visionAvailableTarget(b,z)){g.latch=z;return z;}}
+ g.latch=visionAxisTarget(b,x,y);return g.latch||{x,y};
 }
 async function finishVisionPrecision(b,index,before){
  const source=img,id=++blockSnapRequest,x=b.x,y=b.y;try{const models=await getVisionModels();if(id!==blockSnapRequest||source!==img||!blockEditing||!blockSnapEnabled||blockDeleteMode||blockPointer!==null||blockSelected!==index||blockItems[index]!==b||b.x!==x||b.y!==y)return;
@@ -1153,7 +1155,7 @@ async function recognizeBlocks(){
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   const alive=()=>token===blockScanToken&&source===img&&blockEditing;
   if(!alive())return;
-  let found=await detectPartialBlocks(source,alive);
+  let found=[];try{found=await detectPartialBlocks(source,alive);}catch(e){warnings.push('ブロック基本照合');console.warn('Block detector unavailable; other recognition continues',e);}
   if(!alive())return;blockScanStage('輪郭・隠れた部分を照合',48,found);
   try{const models=await getBlockModels();const k=models.find(m=>m.type==='karakuri');if(k&&alive()){const more=await findOverlayBlocks(getBlockEdgeSource(source).gr,k.model,found,alive);if(alive())found.push(...more);}}catch(e){warnings.push('輪郭');console.warn('Outline supplement failed; original detector retained',e);}
   if(!alive())return;blockScanStage('対称配置を確認',70,found);
@@ -1166,7 +1168,7 @@ async function recognizeBlocks(){
   if(!alive())return;
   const before=blockSnapshot();let added=0;for(const b of found){if(blockScanExcluded(b))continue;blockItems.push(b);added++;}
   blockHistoryPush(before);clearBlockScanStage();document.getElementById('blockSnapStatus').textContent=warnings.length?'一部処理を省略':added?'認識完了':'追加なし';
-  blockAutoScanned=true;blockSelected=-1;blockAdding=false;syncBlocks();draw();
+  blockAutoScanned=warnings.length===0;blockSelected=-1;blockAdding=false;syncBlocks();draw();
   document.getElementById('blockInfo').textContent=blockKinds.map(k=>k.label+' '+blockItems.filter(b=>b.type===k.type&&!b.candidate).length).join('・')+'｜候補 '+blockItems.filter(b=>b.candidate).length+'（追加 '+added+'）'+(warnings.length?'｜未完了: '+warnings.join('・'):'');
  }catch(e){if(token===blockScanToken)document.getElementById('blockInfo').textContent='認識エラー: '+String(e?.message||e)+'。手動追加は利用できます。';console.error(e);}
  finally{if(token===blockScanToken){clearBlockScanStage();const info=document.getElementById('blockInfo').textContent;setBlockReadBusy(false);syncBlocks();document.getElementById('blockInfo').textContent=info;draw();}}
