@@ -330,7 +330,7 @@ html.ios-standalone header { top: 0 !important; }
 <div class="ios-blur-fix" aria-hidden="true"></div>
 <script>if(window.navigator.standalone===true)document.documentElement.classList.add("ios-standalone");</script>
 <header>
-  <div class="title"><h1>lyvex</h1><span class="ver">v71 部分照合・盤面照合 r4</span></div>
+  <div class="title"><h1>lyvex</h1><span class="ver">v71 分身軌道調整 r5</span></div>
 </header>
 
 <div id="wrap">
@@ -1218,7 +1218,7 @@ function drawVisionGuide(path){
  const bases=visionBases();if(bases.length<2)return;
  const {event,clones}=visionBranches(path,bases,WALL,Number(document.getElementById('visionBounces').value));if(!event)return;
  ctx.save();ctx.strokeStyle='#70e0ba';ctx.fillStyle='#70e0ba';ctx.lineWidth=5;ctx.lineJoin='round';ctx.lineCap='round';
- for(const clone of clones){const p=clone.path;ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(let i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y);ctx.strokeStyle='rgba(12,27,34,.82)';ctx.lineWidth=7;ctx.stroke();ctx.strokeStyle='#70e0ba';ctx.lineWidth=5;ctx.stroke();ctx.beginPath();ctx.arc(clone.base.x,clone.base.y,7,0,Math.PI*2);ctx.fill();for(const q of p.slice(1,-1)){ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fill();}}
+ for(const clone of clones){const p=clone.path;ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(let i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y);ctx.strokeStyle='#8af5d5';ctx.lineWidth=3.5;ctx.stroke();ctx.beginPath();ctx.arc(clone.base.x,clone.base.y,7,0,Math.PI*2);ctx.fill();for(const q of p.slice(1,-1)){ctx.beginPath();ctx.arc(q.x,q.y,4,0,Math.PI*2);ctx.fill();}}
  ctx.lineWidth=3;ctx.beginPath();ctx.arc(event.base.x,event.base.y,VISION_RADIUS,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(event.x,event.y,5,0,Math.PI*2);ctx.fill();
  if(event.ambiguous){ctx.font='bold 16px sans-serif';ctx.fillStyle='#ffcf79';ctx.textAlign='center';ctx.fillText('同時発動候補',event.x,event.y-12);}ctx.restore();
 }
